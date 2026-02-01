@@ -33,9 +33,18 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
 // ────────────────────────────────────────────────
 const USERS = [
   { email: "avi@airful.io", displayName: "Avi", role: "owner" as const },
-  // Add more users:
-  // { email: "name@airful.io", displayName: "Name", role: "admin" as const },
-  // { email: "name@airful.io", displayName: "Name", role: "member" as const },
+  { email: "neal@airful.io", displayName: "Neal", role: "admin" as const },
+  { email: "subhro@airful.io", displayName: "Subhro", role: "admin" as const },
+  { email: "chandana@airful.io", displayName: "Chandana", role: "member" as const },
+  { email: "rohit@airful.io", displayName: "Rohit", role: "member" as const },
+  { email: "ayush@airful.io", displayName: "Ayush", role: "member" as const },
+  { email: "maya@airful.io", displayName: "Maya", role: "member" as const },
+  { email: "gargi@airful.io", displayName: "Gargi", role: "member" as const },
+  { email: "shehba@airful.io", displayName: "Shehba", role: "member" as const },
+  { email: "swati@airful.io", displayName: "Swati", role: "member" as const },
+  { email: "abdul@airful.io", displayName: "Abdul", role: "member" as const },
+  { email: "indrajit@airful.io", displayName: "Indrajit", role: "member" as const },
+  { email: "craig@airful.io", displayName: "Craig", role: "member" as const },
 ];
 
 const TEMP_PASSWORD = "ChangeMe2026!";
