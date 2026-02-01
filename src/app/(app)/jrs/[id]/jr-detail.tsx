@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -26,6 +27,9 @@ import {
 } from "@/components/ui/table";
 import { getStageForStatus, getStageName } from "@/lib/types";
 import type { PipelineStage } from "@/lib/types";
+import { supabase } from "@/lib/supabase";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 const STAGE_COLORS: Record<PipelineStage, string> = {
   new: "bg-blue-500/15 text-blue-400 border-blue-500/20",
@@ -77,6 +81,25 @@ export function JRDetail({
         .map((s: string) => s.trim())
         .filter(Boolean)
     : [];
+
+  const [publishedOnWebsite, setPublishedOnWebsite] = useState(jr.published_on_website ?? false);
+  const [publishLoading, setPublishLoading] = useState(false);
+
+  const handlePublishToggle = async () => {
+    setPublishLoading(true);
+    const newValue = !publishedOnWebsite;
+    const { error } = await supabase
+      .from("job_requisitions")
+      .update({ published_on_website: newValue })
+      .eq("id", jr.id);
+    if (error) {
+      toast.error("Failed to update publish status");
+    } else {
+      setPublishedOnWebsite(newValue);
+      toast.success(newValue ? "Published to airful.work" : "Removed from airful.work");
+    }
+    setPublishLoading(false);
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -207,6 +230,28 @@ export function JRDetail({
                           Share with Partners
                         </span>
                         <span>{jr.share_with_partners ? "Yes" : "No"}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">
+                          Published on Website
+                        </span>
+                        <button
+                          onClick={handlePublishToggle}
+                          disabled={publishLoading}
+                          className={cn(
+                            "relative inline-flex h-5 w-9 items-center rounded-full transition-colors",
+                            publishedOnWebsite ? "bg-primary" : "bg-secondary"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform",
+                              publishedOnWebsite
+                                ? "translate-x-[18px]"
+                                : "translate-x-[3px]"
+                            )}
+                          />
+                        </button>
                       </div>
                     </div>
                   </div>

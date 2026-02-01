@@ -50,6 +50,7 @@ export interface JobRequisition {
   linkedin_post_status: string | null;
   target_closure_date: string | null;
   share_with_partners: boolean | null;
+  published_on_website: boolean | null;
   created_at: string | null;
   updated_at: string | null;
   // Joined fields
@@ -58,7 +59,7 @@ export interface JobRequisition {
 }
 
 export const JR_COLUMNS =
-  "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, preferred_countries, priority, engagement_type, mandatory_technologies, optional_technologies, jd_details, hiring_industry_type, naukri_post_status, linkedin_post_status, target_closure_date, share_with_partners, created_at, updated_at";
+  "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, preferred_countries, priority, engagement_type, mandatory_technologies, optional_technologies, jd_details, hiring_industry_type, naukri_post_status, linkedin_post_status, target_closure_date, share_with_partners, published_on_website, created_at, updated_at";
 
 export interface Technology {
   id: string;

@@ -1,0 +1,243 @@
+/* ─── Airful Public Site Theme ─── */
+
+:root {
+  --background: #000000;
+  --foreground: #f8fbff;
+  --accent: #227774;
+  --accent-strong: #1b5c59;
+  --accent-glow: rgba(34, 119, 116, 0.35);
+  --accent-soft: rgba(34, 119, 116, 0.12);
+  --accent-foreground: #ffffff;
+  --border: #27272a;
+  --card: #09090b;
+  --card-foreground: #fafafa;
+  --muted: #71717a;
+}
+
+/* ─── Tailwind v4 theme token mapping ─── */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-card: var(--card);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* ─── Body ─── */
+body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 80% 60% at 50% -20%, rgba(34, 119, 116, 0.18) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 80% 50%, rgba(34, 119, 116, 0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 40% at 20% 80%, rgba(34, 119, 116, 0.06) 0%, transparent 50%);
+  background-attachment: fixed;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── Typography ─── */
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+  font-family: var(--font-heading);
+}
+
+h4, h5, h6 {
+  font-family: var(--font-heading);
+}
+
+p {
+  line-height: 1.7;
+}
+
+/* ─── Utility: Gradient Text ─── */
+.gradient-text {
+  background: linear-gradient(120deg, #f8fbff 0%, var(--accent) 50%, #9bd5d1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ─── Utility: Glass ─── */
+.glass {
+  background: rgba(4, 12, 12, 0.65);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+}
+
+/* ─── Utility: Glow ─── */
+.glow {
+  box-shadow: 0 0 40px var(--accent-glow);
+}
+
+.glow-sm {
+  box-shadow: 0 0 20px rgba(34, 119, 116, 0.2);
+}
+
+/* ─── Hero Background ─── */
+.hero-bg {
+  background-image:
+    radial-gradient(ellipse 100% 80% at 50% -30%, rgba(34, 119, 116, 0.25) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 10% 50%, rgba(34, 119, 116, 0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 90% 60%, rgba(34, 119, 116, 0.10) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 40% at 50% 120%, rgba(34, 119, 116, 0.08) 0%, transparent 60%);
+}
+
+/* ─── Hero Grid ─── */
+.hero-grid {
+  background-image:
+    linear-gradient(rgba(34, 119, 116, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 119, 116, 0.06) 1px, transparent 1px);
+  background-size: 60px 60px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 70%);
+}
+
+/* ─── Card: Lux Card ─── */
+.lux-card {
+  background: linear-gradient(145deg, rgba(9, 9, 11, 0.9) 0%, rgba(4, 12, 12, 0.7) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.lux-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--accent);
+  box-shadow: 0 0 30px var(--accent-glow);
+}
+
+/* ─── Card: Lux Surface ─── */
+.lux-surface {
+  background: rgba(9, 9, 11, 0.6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+/* ─── Card: Lux Chip ─── */
+.lux-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  border-radius: 9999px;
+  background: rgba(34, 119, 116, 0.12);
+  color: var(--accent);
+  border: 1px solid rgba(34, 119, 116, 0.2);
+}
+
+/* ─── Reveal System ─── */
+html.lux-js [data-lux-reveal] {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.lux-js [data-lux-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+[data-lux-parallax] {
+  will-change: transform;
+  transition: transform 0.1s linear;
+}
+
+/* ─── Animations ─── */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  50% {
+    box-shadow: 0 0 40px var(--accent-glow);
+  }
+}
+
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradient-shift 8s ease infinite;
+}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+/* ─── Selection ─── */
+::selection {
+  background: rgba(59, 130, 246, 0.3);
+}
+
+/* ─── Reduced Motion ─── */
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-pulse-glow,
+  .animate-gradient {
+    animation: none;
+  }
+
+  html.lux-js [data-lux-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  [data-lux-parallax] {
+    transition: none;
+  }
+
+  .lux-card {
+    transition: none;
+  }
+}
