@@ -161,3 +161,126 @@ next.config.ts                                 — Turbopack resolveAlias + webp
 6. Add RLS policies before sharing externally
 7. Consider GIN full-text index on `resume_text` if search performance degrades
 8. Phase 2: Analytics dashboard, email outreach via Resend
+
+---
+
+## Session 5 — 2026-01-31
+
+### Context
+Adding natural language search for the candidates page and fixing broken resume display. Resumes were migrated from Coda to Supabase Storage.
+
+### Decisions Made
+- **NL search via OpenRouter (cloud LLM):** Originally planned for local LM Studio on Mac Mini, switched to OpenRouter (`google/gemma-3-27b-it`) for reliability and Vercel compatibility. Zero local infrastructure dependency.
+- **OpenAI SDK with custom baseURL:** Uses `openai` npm package pointed at OpenRouter. Swappable to any OpenAI-compatible provider by changing env vars.
+- **Client-side NL classifier:** `isNaturalLanguage(query)` checks for comparison operators, prepositions, conjunctions, or 3+ words. Simple keywords ("React", "John") skip the LLM entirely.
+- **Structured output over raw SQL:** LLM returns `ParsedSearch` JSON (filters + freetext_terms + explanation). We build the Supabase query ourselves — no SQL injection risk.
+- **In-memory LRU cache:** 200 entries, 30min TTL. Same NL query returns instantly on repeat.
+- **Resume display fix:** `resume_url` contained bare filenames from Coda CSV imports (e.g., `JohnDoe.pdf`). Added `isValidUrl()` helper to distinguish URLs from filenames.
+- **Resume migration:** Created Python ETL scripts to download ~12K resumes from Coda API, upload to Supabase Storage, and update `resume_url` with public Storage URLs.
+
+### Completed
+- [x] Installed `openai` npm package
+- [x] Created `src/lib/search-types.ts` — `ParsedSearch` interface + JSON schema
+- [x] Created `src/app/api/search/parse/route.ts` — NL query parsing API route with LRU cache, 30s timeout, graceful fallback
+- [x] Modified `candidates-client.tsx` — NL classifier, parsed search state, structured Supabase query builder, explanation bar UI with filter badges
+- [x] Fixed resume display in `candidate-detail.tsx` — `isValidUrl()` helper for URL vs filename detection
+- [x] Created `etl/migrate_resumes.py` — Main resume migration (AF General Staffing: 13,719 Coda rows → 11,993 uploaded)
+- [x] Created `etl/migrate_resumes_extra.py` — Additional tables migration (594 uploaded)
+- [x] Build clean, deployed to Vercel production
+- [x] Committed ETL scripts to `etl/` directory in repo
+
+### Resume Migration Results
+| Table | Coda Rows | With Resume | Matched | Uploaded | Failed |
+|---|---|---|---|---|---|
+| AF General Staffing (Master Pool) | 13,719 | 12,559 | 12,463 | 11,993 | 21 |
+| AI Screener (New Candidate DB) | ~3,904 | — | — | ~580 | — |
+| AF Candidate Datasets (Master Pool) | ~25 | — | — | ~14 | — |
+
+### New Files
+```
+src/lib/search-types.ts                    — ParsedSearch type + JSON schema
+src/app/api/search/parse/route.ts          — NL search parsing via OpenRouter
+etl/migrate_resumes.py                     — Resume migration: Coda → Supabase Storage
+etl/migrate_resumes_extra.py               — Resume migration for additional Coda tables
+```
+
+### Modified Files
+```
+src/app/(app)/candidates/candidates-client.tsx  — NL search + explanation bar
+src/app/(app)/candidates/[id]/candidate-detail.tsx — isValidUrl() resume display fix
+.env.local                                      — Added LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
+package.json                                    — Added openai dependency
+```
+
+### Environment Variables (added)
+```
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_API_KEY=<openrouter-key>
+LLM_MODEL=google/gemma-3-27b-it
+```
+
+### Routes (updated)
+```
+/api/search/parse     → ƒ POST: NL query → structured ParsedSearch JSON (NEW)
+/api/resume/extract   → ƒ POST: PDF/DOCX text extraction
+/candidates           → ƒ Candidate table with NL search + keyword search
+/candidates/[id]      → ƒ Candidate detail with fixed resume display
+```
+
+---
+
+## Session 6 — 2026-02-01
+
+### Context
+Repository housekeeping, Supabase CLI setup, and enabling GitHub + Vercel integrations for the Supabase project.
+
+### Completed
+- [x] Transferred `sadhana-frontend` repo from `avikedi` personal account to `Airful` GitHub org
+- [x] Updated local git remote to `https://github.com/Airful/sadhana-frontend.git`
+- [x] Deleted 4 legacy repos from Airful org (last updated 2020-2021): `email_smtp_python`, `DxRx-Android`, `cv-screen`, `prequery`
+- [x] Installed Supabase CLI v2.72.7 via Homebrew
+- [x] Ran `supabase init` — created `supabase/config.toml` + directory structure
+- [x] Linked project: `supabase link --project-ref uswxeoeodqyplxtchghh`
+- [x] Pulled production schema: `supabase db pull` — 1,739-line initial migration (`20260201081035_remote_schema.sql`)
+- [x] Committed `supabase/` directory and pushed to GitHub
+- [x] Enabled Supabase GitHub Integration (migration tracking from `supabase/` directory on `main` branch)
+- [x] Enabled Supabase Vercel Integration (env var sync for Production/Preview/Development, `NEXT_PUBLIC_` prefix)
+
+### Infrastructure Changes
+- **GitHub org:** Repo now at `Airful/sadhana-frontend` (private)
+- **Supabase GitHub Integration:** Tracks `supabase/migrations/` on `main` branch, auto-applies migrations on push
+- **Supabase Vercel Integration:** Syncs Supabase env vars to Vercel project across all environments
+- **Supabase CLI:** Local development workflow enabled — `supabase db diff`, `supabase db push`, `supabase migration new`
+
+### New Files
+```
+supabase/.gitignore                                      — Ignores local Supabase dev files
+supabase/config.toml                                     — Supabase CLI project config
+supabase/migrations/20260201081035_remote_schema.sql     — Full production schema (1,739 lines)
+```
+
+### Git History
+```
+8a3cc11 Add Supabase CLI config and initial schema migration
+f36eef1 Add ETL scripts for Supabase data migration
+00bca17 Add NL search, resume display fix, and resume extraction API
+34fd38e Update PROGRESS.md with deployment status and known issues
+62b1a0a Sadhana frontend — recruitment platform built from scratch
+53cbeb0 Initial commit from Create Next App
+```
+
+### Known Issues / Future Work
+1. **Auth:** Still no authentication — must add Supabase Auth before sharing externally
+2. **RLS:** Row-level security policies not yet configured
+3. **Resume migration gaps:** 21 failures from main migration (12 download 404s, 9 upload failures including 1 oversized file, 1 non-ASCII filename)
+4. **NL search cold start:** First NL query per serverless instance takes ~2-5s (OpenRouter round-trip). Cached queries are instant.
+5. **Candidate tagging:** Still read-only — need UI to assign candidates to JRs
+6. **Sort controls:** Candidates table still only sorts by `created_at DESC`
+7. **Data quality:** Some email/tech_stack fields have Apollo.io artifacts or BuiltWith detection data
+
+### Next Steps
+1. Add Supabase Auth (email/password) + RLS policies
+2. Add sort controls to candidates table
+3. Add "Tag to JR" action from candidate detail
+4. Phase 2: Analytics dashboard, email outreach via Resend
+5. Consider adding `supabase db diff` to CI for migration validation

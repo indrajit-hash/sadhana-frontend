@@ -1,0 +1,193 @@
+# CLAUDE.md
+
+## Project Overview
+
+Sadhana is a recruitment intelligence platform built for Airful's internal staffing team. Next.js 14 App Router + TypeScript + Supabase + shadcn/ui. Deployed on Vercel.
+
+- **Repo:** Airful/sadhana-frontend (private)
+- **Production:** https://sadhana-frontend.vercel.app
+- **Supabase project:** uswxeoeodqyplxtchghh (ap-south-1)
+
+## Commands
+
+```bash
+npm run dev          # Local dev server (http://localhost:3000)
+npm run build        # Production build — run this to verify changes
+npm run lint         # ESLint
+npm start            # Start production server
+```
+
+### Supabase CLI
+
+```bash
+supabase link --project-ref uswxeoeodqyplxtchghh
+supabase db diff -f <name>     # Generate migration from remote diff
+supabase db push               # Apply local migrations to remote
+supabase migration list        # Check migration sync status
+```
+
+## Architecture
+
+### Server/Client Component Split
+
+Every page follows this pattern:
+- `page.tsx` — async server component that fetches data from Supabase
+- `*-client.tsx` — `"use client"` component that receives data as props and handles interactivity
+
+```
+page.tsx (server: fetch data) → candidates-client.tsx (client: search, filter, paginate)
+page.tsx (server: fetch candidate) → candidate-detail.tsx (client: tabs, profile)
+```
+
+Server components use `export const dynamic = "force-dynamic"` to disable caching.
+
+### Route Structure
+
+```
+src/app/
+├── layout.tsx              # Root layout (Geist fonts, Toaster)
+├── globals.css             # Dark warm stone theme (oklch palette)
+├── page.tsx                # Redirects to /candidates
+├── api/
+│   ├── resume/extract/     # POST: PDF/DOCX text extraction
+│   └── search/parse/       # POST: NL query → ParsedSearch JSON
+└── (app)/
+    ├── layout.tsx           # App shell (sidebar + command palette)
+    ├── candidates/
+    │   ├── page.tsx + candidates-client.tsx
+    │   ├── [id]/page.tsx + candidate-detail.tsx
+    │   └── new/page.tsx
+    └── jrs/
+        ├── page.tsx + jrs-client.tsx
+        ├── [id]/page.tsx + jr-detail.tsx
+        └── new/page.tsx
+```
+
+### Key Libraries
+
+```
+src/lib/
+├── supabase.ts        # Singleton Supabase client (createClient)
+├── types.ts           # Candidate, JR, Tech interfaces + PIPELINE_STAGES mapping + CANDIDATE_COLUMNS
+├── search-types.ts    # ParsedSearch interface + JSON schema for NL search
+└── utils.ts           # cn() — clsx + tailwind-merge
+```
+
+## Conventions
+
+### Imports
+
+- Use `@/` path alias for all imports: `@/lib/supabase`, `@/components/ui/button`, `@/lib/types`
+- Named exports for reusable components/utilities
+- Default exports only for Next.js pages and layouts
+
+### Supabase Queries
+
+- Use the singleton `supabase` client from `@/lib/supabase`
+- Use `CANDIDATE_COLUMNS` constant for list queries (excludes `resume_text` to avoid large payloads)
+- Detail pages use `select("*")` to get all fields including `resume_text`
+- Pagination via `.range()` with 100 items per page
+- Search via `.or()` with ILIKE across multiple columns
+- Error handling: destructure `{ data, error, count }`, check for null/error, cast types
+
+### Styling
+
+- Tailwind CSS v4 with custom CSS variables (oklch color space)
+- Dark warm stone theme — all custom colors defined in `globals.css`
+- Use `cn()` from `@/lib/utils` for conditional class merging
+- Icon sizes: `h-3.5 w-3.5` (small), `h-4 w-4` (default)
+- Semi-transparent backgrounds for badges/status: `bg-blue-500/15 text-blue-400 border-blue-500/20`
+- shadcn/ui components with `variant` and `size` props
+
+### File Naming
+
+- Pages: `page.tsx` (Next.js)
+- Client components: `*-client.tsx` (e.g., `candidates-client.tsx`)
+- Detail components: `*-detail.tsx` (e.g., `candidate-detail.tsx`)
+- Shared components: `src/components/` kebab-case
+- UI primitives: `src/components/ui/` (shadcn/ui, don't modify directly)
+
+### Error Handling
+
+- Server components: `notFound()` from `next/navigation` for missing data
+- Client components: try/catch with graceful fallback (especially NL search → keyword search)
+- API routes: return JSON error responses with appropriate status codes
+- Supabase errors: check for null data and error objects, fall back to empty arrays
+
+### State & Interactivity
+
+- `useCallback` with proper dependency arrays
+- Search debouncing via `useRef<NodeJS.Timeout>` with cleanup
+- Loading states: `Loader2` icon with `animate-spin` class
+- Empty states: centered icon + message pattern
+
+## Database
+
+### Key Tables
+
+| Table | Rows | Notes |
+|---|---|---|
+| candidates | 26,094 | 85 columns, main entity |
+| candidate_technologies | 58,930 | Junction table (candidate_id, technology_id) |
+| job_requisitions | 655 | 46 columns |
+| technologies | 383 | Reference table |
+| clients | 42 | Reference table |
+
+### Important Fields
+
+- `candidates.resume_url` — Supabase Storage public URL (migrated from Coda filenames)
+- `candidates.resume_text` — Extracted text from PDF/DOCX, used in search
+- `candidates.general_status` — Maps to 7 pipeline stages via `PIPELINE_STAGES` in types.ts
+- `candidates.tech_stack` — Comma-separated skills string (searchable via ILIKE)
+
+### Supabase Storage
+
+- Bucket: `resumes` (public, anon INSERT/SELECT/DELETE)
+- Path format: `{candidate_id}/{timestamp}-{filename}`
+
+## NL Search
+
+The candidates search bar supports natural language queries via OpenRouter (Gemma 3 27B).
+
+- Client-side classifier `isNaturalLanguage()` decides whether to call the LLM
+- Simple keywords bypass the LLM entirely
+- API route `/api/search/parse` returns `ParsedSearch` JSON (filters + freetext_terms + explanation)
+- In-memory LRU cache (200 entries, 30min TTL)
+- Graceful fallback to keyword search on any error
+
+## Environment Variables
+
+```
+# Supabase (synced via Vercel integration)
+NEXT_PUBLIC_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+# NL Search — server-side only (NOT prefixed with NEXT_PUBLIC_)
+LLM_BASE_URL        # https://openrouter.ai/api/v1
+LLM_API_KEY          # OpenRouter API key
+LLM_MODEL            # google/gemma-3-27b-it
+```
+
+## Common Tasks
+
+### Adding a new page
+
+1. Create `src/app/(app)/<route>/page.tsx` (server component, fetch data)
+2. Create `src/app/(app)/<route>/<route>-client.tsx` (client component with `"use client"`)
+3. Add to sidebar in `src/components/app-sidebar.tsx`
+4. Add to command palette in `src/components/command-palette.tsx`
+
+### Adding a new database column
+
+1. Create migration: `supabase migration new <name>`
+2. Write SQL in `supabase/migrations/<timestamp>_<name>.sql`
+3. Apply: `supabase db push`
+4. Update TypeScript interface in `src/lib/types.ts`
+5. Update `CANDIDATE_COLUMNS` if the column should appear in list queries
+6. Commit migration file — GitHub integration will apply it on push to main
+
+### Modifying the theme
+
+- All colors in `src/app/globals.css` using oklch
+- Pipeline stage colors in `STAGE_COLORS` in the client components
+- Do not modify `src/components/ui/` files directly — they are shadcn/ui primitives
