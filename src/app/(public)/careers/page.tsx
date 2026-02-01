@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import { CareersClient } from "./careers-client";
 
 export const revalidate = 300;
@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 async function getPublishedJRs() {
+  const supabase = await createClient();
   const { data } = await supabase
     .from("job_requisitions")
     .select(

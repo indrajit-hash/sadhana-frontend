@@ -11,8 +11,10 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
 import type { Candidate, JobRequisition } from "@/lib/types";
+
+const supabase = createClient();
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);

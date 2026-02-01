@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://airful.work";
+  const supabase = await createClient();
 
   // Static pages
   const staticPages: MetadataRoute.Sitemap = [

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import { ApplyForm } from "./apply-form";
 
 export const revalidate = 300;
@@ -10,6 +10,7 @@ interface ApplyPageProps {
 }
 
 async function getPublishedJR(id: string) {
+  const supabase = await createClient();
   const { data } = await supabase
     .from("job_requisitions")
     .select("id, jr_number, position_name_text")

@@ -1,10 +1,11 @@
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { CandidateDetail } from "./candidate-detail";
 
 export const dynamic = "force-dynamic";
 
 async function getCandidate(id: string) {
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("candidates")
     .select("*")

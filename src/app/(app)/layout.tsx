@@ -1,7 +1,10 @@
+import { redirect } from "next/navigation";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { AppSidebar } from "@/components/app-sidebar";
 import { CommandPalette } from "@/components/command-palette";
+import { AuthProvider } from "@/lib/auth-context";
+import { createClient } from "@/lib/supabase/server";
 import "./dashboard.css";
 
 const geistSans = Geist({
@@ -14,13 +17,55 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  // Try to get organization_id from profiles table (once it exists)
+  // Fall back to first org in the database for initial rollout
+  let organizationId: string | null = null;
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("organization_id")
+    .eq("id", user.id)
+    .single();
+
+  if (profile?.organization_id) {
+    organizationId = profile.organization_id;
+  } else {
+    // Fallback: single-org setup — get the first organization
+    const { data: org } = await supabase
+      .from("organizations")
+      .select("id")
+      .limit(1)
+      .single();
+    organizationId = org?.id || null;
+  }
+
+  const displayName =
+    user.user_metadata?.full_name ||
+    user.user_metadata?.name ||
+    user.email?.split("@")[0] ||
+    "User";
+
+  const authUser = {
+    email: user.email || "",
+    displayName,
+    organizationId,
+  };
+
   return (
-    <div className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased flex h-screen overflow-hidden`}>
-      <AppSidebar />
-      <main className="flex-1 overflow-auto">{children}</main>
-      <CommandPalette />
-      <Toaster position="bottom-right" />
-    </div>
+    <AuthProvider user={authUser}>
+      <div className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased flex h-screen overflow-hidden`}>
+        <AppSidebar user={authUser} />
+        <main className="flex-1 overflow-auto">{children}</main>
+        <CommandPalette />
+        <Toaster position="bottom-right" />
+      </div>
+    </AuthProvider>
   );
 }

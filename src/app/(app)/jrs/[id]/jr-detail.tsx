@@ -27,9 +27,11 @@ import {
 } from "@/components/ui/table";
 import { getStageForStatus, getStageName } from "@/lib/types";
 import type { PipelineStage } from "@/lib/types";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+
+const supabase = createClient();
 
 const STAGE_COLORS: Record<PipelineStage, string> = {
   new: "bg-blue-500/15 text-blue-400 border-blue-500/20",

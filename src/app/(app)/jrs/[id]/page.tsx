@@ -1,10 +1,11 @@
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { JRDetail } from "./jr-detail";
 
 export const dynamic = "force-dynamic";
 
 async function getJR(id: string) {
+  const supabase = await createClient();
   const { data: jr, error } = await supabase
     .from("job_requisitions")
     .select("*")

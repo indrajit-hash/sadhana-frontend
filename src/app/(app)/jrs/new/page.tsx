@@ -7,11 +7,15 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
+
+const supabase = createClient();
 
 export default function NewJRPage() {
   const router = useRouter();
+  const { organizationId } = useAuth();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     jr_number: "",
@@ -40,6 +44,7 @@ export default function NewJRPage() {
     setLoading(true);
 
     const payload: any = {
+      organization_id: organizationId,
       jr_number: form.jr_number.trim() || null,
       position_name_text: form.position_name_text.trim(),
       min_years_exp: form.min_years_exp

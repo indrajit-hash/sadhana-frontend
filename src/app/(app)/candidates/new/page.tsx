@@ -7,11 +7,15 @@ import { ArrowLeft, Loader2, Upload, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
+
+const supabase = createClient();
 
 export default function NewCandidatePage() {
   const router = useRouter();
+  const { organizationId } = useAuth();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     full_name: "",
@@ -102,6 +106,7 @@ export default function NewCandidatePage() {
     setLoading(true);
 
     const payload: any = {
+      organization_id: organizationId,
       full_name: form.full_name.trim(),
       email: form.email.trim() || null,
       phone: form.phone.trim() || null,

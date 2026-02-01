@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { updateSession } from "@/lib/supabase/middleware";
 
 // Routes that belong to the dashboard (app.airful.work)
 const DASHBOARD_ROUTES = ["/candidates", "/jrs"];
 // Routes that belong to the public site (airful.work)
-const PUBLIC_ROUTES = ["/about", "/careers", "/case-studies"];
+const PUBLIC_ROUTES = ["/about", "/careers", "/case-studies", "/privacy", "/terms"];
+// Routes that should never require auth
+const AUTH_ROUTES = ["/login", "/auth/callback"];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const hostname = request.headers.get("host") || "";
   const pathname = request.nextUrl.pathname;
 
@@ -20,37 +23,102 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Refresh the Supabase auth session on every request
+  const supabaseResponse = await updateSession(request);
+
   const isAppSubdomain = hostname.startsWith("app.");
   const isLocalhost = hostname.includes("localhost") || hostname.includes("127.0.0.1");
 
-  // On localhost, don't redirect — allow all routes for development
+  // Helper: check if user is authenticated
+  const getUser = async () => {
+    const { createServerClient } = await import("@supabase/ssr");
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll() {},
+        },
+      }
+    );
+    const { data: { user } } = await supabase.auth.getUser();
+    return user;
+  };
+
+  // Copy Supabase auth cookies onto a redirect response
+  const redirectWithCookies = (url: URL) => {
+    const response = NextResponse.redirect(url);
+    supabaseResponse.headers.forEach((value, key) => {
+      if (key === "set-cookie") {
+        response.headers.append(key, value);
+      }
+    });
+    return response;
+  };
+
+  const isAuthRoute = AUTH_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
+  const isPublicRoute = PUBLIC_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
+  const isDashboardRoute = DASHBOARD_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
+
+  // On localhost, only enforce auth — no hostname redirects
   if (isLocalhost) {
-    return NextResponse.next();
+    if (isDashboardRoute) {
+      const user = await getUser();
+      if (!user) {
+        return redirectWithCookies(
+          new URL(`/login?redirect=${encodeURIComponent(pathname)}`, request.url)
+        );
+      }
+    }
+    if (pathname === "/login") {
+      const user = await getUser();
+      if (user) {
+        return redirectWithCookies(new URL("/candidates", request.url));
+      }
+    }
+    return supabaseResponse;
   }
 
   // app.airful.work: redirect public routes to airful.work
   if (isAppSubdomain) {
-    const isPublicRoute = PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(route + "/"));
-    if (isPublicRoute || pathname === "/") {
-      // Root of app subdomain goes to /candidates
-      if (pathname === "/") {
-        return NextResponse.redirect(new URL("/candidates", request.url));
-      }
-      // Public routes redirect to main domain
+    if (isPublicRoute) {
       const mainDomain = hostname.replace("app.", "");
-      return NextResponse.redirect(new URL(pathname, `https://${mainDomain}`));
+      return redirectWithCookies(new URL(pathname, `https://${mainDomain}`));
+    }
+    if (pathname === "/") {
+      return redirectWithCookies(new URL("/candidates", request.url));
     }
   }
 
   // airful.work (no app. prefix): redirect dashboard routes to app.airful.work
   if (!isAppSubdomain) {
-    const isDashboardRoute = DASHBOARD_ROUTES.some((route) => pathname === route || pathname.startsWith(route + "/"));
     if (isDashboardRoute) {
-      return NextResponse.redirect(new URL(pathname, `https://app.${hostname}`));
+      return redirectWithCookies(new URL(pathname, `https://app.${hostname}`));
     }
   }
 
-  return NextResponse.next();
+  // Auth protection for dashboard routes
+  if (isDashboardRoute) {
+    const user = await getUser();
+    if (!user) {
+      return redirectWithCookies(
+        new URL(`/login?redirect=${encodeURIComponent(pathname)}`, request.url)
+      );
+    }
+  }
+
+  // Redirect away from login if already authenticated
+  if (pathname === "/login") {
+    const user = await getUser();
+    if (user) {
+      return redirectWithCookies(new URL("/candidates", request.url));
+    }
+  }
+
+  return supabaseResponse;
 }
 
 export const config = {

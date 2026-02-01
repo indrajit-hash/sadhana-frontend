@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import { CANDIDATE_COLUMNS } from "@/lib/types";
 import type { Candidate } from "@/lib/types";
 import { CandidatesClient } from "./candidates-client";
@@ -9,6 +9,7 @@ async function getCandidates(): Promise<{
   candidates: Candidate[];
   totalCount: number;
 }> {
+  const supabase = await createClient();
   const [dataRes, countRes] = await Promise.all([
     supabase
       .from("candidates")

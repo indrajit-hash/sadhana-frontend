@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import { JRPublicDetail } from "./jr-public-detail";
 
 export const revalidate = 300;
 
 async function getPublishedJR(id: string) {
+  const supabase = await createClient();
   const { data } = await supabase
     .from("job_requisitions")
     .select("*")

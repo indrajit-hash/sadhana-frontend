@@ -35,7 +35,7 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/client";
 import {
   CANDIDATE_COLUMNS,
   getStageForStatus,
@@ -43,6 +43,8 @@ import {
 } from "@/lib/types";
 import type { Candidate, PipelineStage } from "@/lib/types";
 import type { ParsedSearch } from "@/lib/search-types";
+
+const supabase = createClient();
 
 const STAGE_COLORS: Record<PipelineStage, string> = {
   new: "bg-blue-500/15 text-blue-400 border-blue-500/20",

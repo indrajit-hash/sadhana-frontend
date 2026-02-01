@@ -1,9 +1,10 @@
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import { JRsClient } from "./jrs-client";
 
 export const dynamic = "force-dynamic";
 
 async function getJRs() {
+  const supabase = await createClient();
   const [dataRes, countRes] = await Promise.all([
     supabase
       .from("job_requisitions")
