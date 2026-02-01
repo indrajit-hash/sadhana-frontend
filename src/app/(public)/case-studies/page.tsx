@@ -23,7 +23,7 @@ export default function CaseStudiesPage() {
               Real <span className="gradient-text">Results</span>, Real Impact
             </h1>
 
-            <p className="mt-6 max-w-2xl text-lg text-zinc-400 leading-relaxed">
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
               Explore how we have helped companies across industries build
               high-performing teams and deliver on their goals.
             </p>
@@ -50,26 +50,26 @@ export default function CaseStudiesPage() {
                   <PubBadge variant="outline">{cs.industry}</PubBadge>
 
                   {/* Title */}
-                  <h2 className="mt-4 text-xl font-semibold text-zinc-100 group-hover:text-white transition-colors">
+                  <h2 className="mt-4 text-xl font-semibold transition-colors" style={{ color: "var(--pub-fg)" }}>
                     {cs.title}
                   </h2>
 
                   {/* Challenge excerpt */}
-                  <p className="mt-3 text-sm text-zinc-400 leading-relaxed line-clamp-2">
+                  <p className="mt-3 text-sm leading-relaxed line-clamp-2" style={{ color: "var(--pub-fg-muted)" }}>
                     {cs.challenge}
                   </p>
 
                   {/* Key metrics */}
-                  <div className="flex items-center gap-6 mt-5 text-sm text-zinc-300">
+                  <div className="flex items-center gap-6 mt-5 text-sm" style={{ color: "var(--pub-fg-muted)" }}>
                     <span>
-                      <span className="font-semibold text-white">
+                      <span className="font-semibold" style={{ color: "var(--pub-fg)" }}>
                         {cs.positions_filled}
                       </span>{" "}
                       positions filled
                     </span>
-                    <span className="h-4 w-px bg-zinc-700" />
+                    <span className="h-4 w-px" style={{ backgroundColor: "var(--pub-border)" }} />
                     <span>
-                      <span className="font-semibold text-white">
+                      <span className="font-semibold" style={{ color: "var(--pub-fg)" }}>
                         {cs.timeline}
                       </span>{" "}
                       timeline
@@ -89,7 +89,7 @@ export default function CaseStudiesPage() {
                   </div>
 
                   {/* Read more link */}
-                  <p className="mt-6 text-sm font-medium text-[#227774] group-hover:text-[#9bd5d1] transition-colors">
+                  <p className="mt-6 text-sm font-medium transition-colors" style={{ color: "var(--pub-accent)" }}>
                     Read case study &rarr;
                   </p>
                 </Link>

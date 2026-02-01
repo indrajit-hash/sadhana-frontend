@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Poppins, Raleway } from "next/font/google";
 import PublicHeader from "@/components/public/layout/public-header";
 import PublicFooter from "@/components/public/layout/public-footer";
+import { ThemeProvider } from "@/lib/theme-context";
 import "./public.css";
 
 const poppins = Poppins({
@@ -30,12 +31,15 @@ export default function PublicLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div
-      className={`${poppins.variable} ${raleway.variable} antialiased bg-black text-[#f8fbff]`}
-    >
-      <PublicHeader />
-      <main>{children}</main>
-      <PublicFooter />
-    </div>
+    <ThemeProvider>
+      <div
+        className={`${poppins.variable} ${raleway.variable} antialiased`}
+        style={{ backgroundColor: "var(--pub-bg)", color: "var(--pub-fg)" }}
+      >
+        <PublicHeader />
+        <main>{children}</main>
+        <PublicFooter />
+      </div>
+    </ThemeProvider>
   );
 }

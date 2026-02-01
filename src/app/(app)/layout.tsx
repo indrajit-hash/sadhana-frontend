@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AppSidebar } from "@/components/app-sidebar";
 import { CommandPalette } from "@/components/command-palette";
 import { AuthProvider } from "@/lib/auth-context";
+import { ThemeProvider } from "@/lib/theme-context";
 import { createClient } from "@/lib/supabase/server";
 import "./dashboard.css";
 
@@ -59,13 +60,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <AuthProvider user={authUser}>
-      <div className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased flex h-screen overflow-hidden`}>
-        <AppSidebar user={authUser} />
-        <main className="flex-1 overflow-auto">{children}</main>
-        <CommandPalette />
-        <Toaster position="bottom-right" />
-      </div>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider user={authUser}>
+        <div className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased flex h-screen overflow-hidden`}>
+          <AppSidebar user={authUser} />
+          <main className="flex-1 overflow-auto">{children}</main>
+          <CommandPalette />
+          <Toaster position="bottom-right" />
+        </div>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

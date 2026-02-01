@@ -23,7 +23,7 @@ export default function AboutPage() {
               Opportunity
             </h1>
 
-            <p className="mt-6 max-w-2xl text-lg text-zinc-400 leading-relaxed">
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
               Airful is a technology-driven staffing company that helps
               businesses scale with the right people.
             </p>
@@ -40,7 +40,7 @@ export default function AboutPage() {
           >
             <h2 className="text-3xl sm:text-4xl font-bold mb-8">Our Story</h2>
 
-            <div className="space-y-6 text-zinc-400 leading-relaxed max-w-3xl">
+            <div className="space-y-6 leading-relaxed max-w-3xl" style={{ color: "var(--pub-fg-muted)" }}>
               <p>
                 Founded with a mission to transform how companies find talent,
                 Airful combines deep industry expertise with modern technology to
@@ -72,30 +72,30 @@ export default function AboutPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div className="lux-card rounded-2xl p-8" data-lux-reveal>
-              <h3 className="text-xl font-semibold text-white mb-3">
+              <h3 className="text-xl font-semibold mb-3" style={{ color: "var(--pub-fg)" }}>
                 Technology-First Approach
               </h3>
-              <p className="text-zinc-400 text-sm leading-relaxed">
+              <p className="text-sm leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
                 We use AI-powered tools to search, screen, and match candidates,
                 reducing time-to-hire while improving quality.
               </p>
             </div>
 
             <div className="lux-card rounded-2xl p-8" data-lux-reveal>
-              <h3 className="text-xl font-semibold text-white mb-3">
+              <h3 className="text-xl font-semibold mb-3" style={{ color: "var(--pub-fg)" }}>
                 Deep Industry Expertise
               </h3>
-              <p className="text-zinc-400 text-sm leading-relaxed">
+              <p className="text-sm leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
                 Our team has placed professionals across FinTech, SaaS,
                 Enterprise IT, and emerging tech sectors.
               </p>
             </div>
 
             <div className="lux-card rounded-2xl p-8" data-lux-reveal>
-              <h3 className="text-xl font-semibold text-white mb-3">
+              <h3 className="text-xl font-semibold mb-3" style={{ color: "var(--pub-fg)" }}>
                 End-to-End Support
               </h3>
-              <p className="text-zinc-400 text-sm leading-relaxed">
+              <p className="text-sm leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
                 From requirements analysis to post-placement check-ins, we
                 handle every step of the hiring journey.
               </p>

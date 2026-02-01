@@ -15,9 +15,15 @@ interface ApplyFormProps {
   };
 }
 
-const inputClass =
-  "w-full bg-zinc-900/50 border border-zinc-800 rounded-lg px-4 py-3 text-white placeholder-zinc-500 focus:border-[#227774] focus:outline-none transition-colors";
-const labelClass = "block text-sm font-medium text-zinc-300 mb-1.5";
+const inputBase =
+  "w-full rounded-lg px-4 py-3 focus:outline-none transition-colors";
+const inputStyle: React.CSSProperties = {
+  backgroundColor: "var(--pub-surface)",
+  border: "1px solid var(--pub-border)",
+  color: "var(--pub-fg)",
+};
+const labelBase = "block text-sm font-medium mb-1.5";
+const labelStyle: React.CSSProperties = { color: "var(--pub-fg-muted)" };
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -89,13 +95,13 @@ export function ApplyForm({ jr }: ApplyFormProps) {
       <section className="py-20 min-h-[60vh] flex items-center">
         <PubContainer size="md">
           <div className="lux-surface p-10 md:p-14 text-center max-w-xl mx-auto">
-            <CheckCircle className="w-16 h-16 text-[#227774] mx-auto mb-6" />
-            <h2 className="text-2xl md:text-3xl font-bold text-white mb-3" style={{ fontFamily: "var(--font-heading)" }}>
+            <CheckCircle className="w-16 h-16 mx-auto mb-6" style={{ color: "var(--pub-accent)" }} />
+            <h2 className="text-2xl md:text-3xl font-bold mb-3" style={{ fontFamily: "var(--font-heading)", color: "var(--pub-fg)" }}>
               Application Submitted!
             </h2>
-            <p className="text-zinc-400 mb-8 leading-relaxed">
+            <p className="mb-8 leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
               Thank you for applying for{" "}
-              <span className="text-zinc-200 font-medium">{jr.position_name_text}</span>.
+              <span className="font-medium" style={{ color: "var(--pub-fg)" }}>{jr.position_name_text}</span>.
               We&apos;ll review your application and get back to you.
             </p>
             <PubLinkButton href="/careers" variant="primary" size="lg">
@@ -114,7 +120,8 @@ export function ApplyForm({ jr }: ApplyFormProps) {
         {/* Back link */}
         <Link
           href={`/careers/${jr.id}`}
-          className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-[#227774] transition-colors mb-8"
+          className="inline-flex items-center gap-2 text-sm transition-colors mb-8"
+          style={{ color: "var(--pub-fg-muted)" }}
         >
           <ArrowLeft className="w-4 h-4" />
           Back to {jr.position_name_text}
@@ -122,7 +129,7 @@ export function ApplyForm({ jr }: ApplyFormProps) {
 
         {/* Form heading */}
         <h1
-          className="text-3xl md:text-4xl font-bold text-white mb-10"
+          className="text-3xl md:text-4xl font-bold mb-10"
           style={{ fontFamily: "var(--font-heading)" }}
         >
           Apply for{" "}
@@ -132,12 +139,12 @@ export function ApplyForm({ jr }: ApplyFormProps) {
         <form onSubmit={handleSubmit} className="space-y-10">
           {/* ─── Personal Info ─── */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4" style={{ fontFamily: "var(--font-heading)" }}>
+            <h3 className="text-lg font-semibold mb-4" style={{ fontFamily: "var(--font-heading)", color: "var(--pub-fg)" }}>
               Personal Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label htmlFor="full_name" className={labelClass}>
+                <label htmlFor="full_name" className={labelBase} style={labelStyle}>
                   Full Name <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -146,11 +153,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   type="text"
                   required
                   placeholder="John Doe"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
               <div>
-                <label htmlFor="email" className={labelClass}>
+                <label htmlFor="email" className={labelBase} style={labelStyle}>
                   Email <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -159,11 +166,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   type="email"
                   required
                   placeholder="john@example.com"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
               <div>
-                <label htmlFor="phone" className={labelClass}>
+                <label htmlFor="phone" className={labelBase} style={labelStyle}>
                   Phone <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -172,11 +179,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   type="tel"
                   required
                   placeholder="+91 98765 43210"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
               <div>
-                <label htmlFor="linkedin_url" className={labelClass}>
+                <label htmlFor="linkedin_url" className={labelBase} style={labelStyle}>
                   LinkedIn URL
                 </label>
                 <input
@@ -184,7 +191,7 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   name="linkedin_url"
                   type="text"
                   placeholder="https://linkedin.com/in/johndoe"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
             </div>
@@ -192,12 +199,12 @@ export function ApplyForm({ jr }: ApplyFormProps) {
 
           {/* ─── Location ─── */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4" style={{ fontFamily: "var(--font-heading)" }}>
+            <h3 className="text-lg font-semibold mb-4" style={{ fontFamily: "var(--font-heading)", color: "var(--pub-fg)" }}>
               Location
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label htmlFor="city_of_residence" className={labelClass}>
+                <label htmlFor="city_of_residence" className={labelBase} style={labelStyle}>
                   City
                 </label>
                 <input
@@ -205,11 +212,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   name="city_of_residence"
                   type="text"
                   placeholder="Mumbai"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
               <div>
-                <label htmlFor="country_of_residence" className={labelClass}>
+                <label htmlFor="country_of_residence" className={labelBase} style={labelStyle}>
                   Country
                 </label>
                 <input
@@ -217,7 +224,7 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   name="country_of_residence"
                   type="text"
                   placeholder="India"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
             </div>
@@ -225,12 +232,12 @@ export function ApplyForm({ jr }: ApplyFormProps) {
 
           {/* ─── Professional ─── */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4" style={{ fontFamily: "var(--font-heading)" }}>
+            <h3 className="text-lg font-semibold mb-4" style={{ fontFamily: "var(--font-heading)", color: "var(--pub-fg)" }}>
               Professional Details
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label htmlFor="years_experience" className={labelClass}>
+                <label htmlFor="years_experience" className={labelBase} style={labelStyle}>
                   Years of Experience
                 </label>
                 <input
@@ -240,11 +247,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   step="0.5"
                   min="0"
                   placeholder="5"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
               <div>
-                <label htmlFor="current_ctc_lpa" className={labelClass}>
+                <label htmlFor="current_ctc_lpa" className={labelBase} style={labelStyle}>
                   Current CTC (LPA)
                 </label>
                 <input
@@ -254,11 +261,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   step="0.1"
                   min="0"
                   placeholder="12.5"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
               <div>
-                <label htmlFor="highest_qualification" className={labelClass}>
+                <label htmlFor="highest_qualification" className={labelBase} style={labelStyle}>
                   Highest Qualification
                 </label>
                 <input
@@ -266,11 +273,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   name="highest_qualification"
                   type="text"
                   placeholder="B.Tech in Computer Science"
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
               <div>
-                <label htmlFor="tech_stack" className={labelClass}>
+                <label htmlFor="tech_stack" className={labelBase} style={labelStyle}>
                   Tech Stack
                 </label>
                 <input
@@ -278,7 +285,7 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                   name="tech_stack"
                   type="text"
                   placeholder="React, TypeScript, Node.js..."
-                  className={inputClass}
+                  className={inputBase} style={inputStyle}
                 />
               </div>
             </div>
@@ -286,11 +293,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
 
           {/* ─── Resume ─── */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4" style={{ fontFamily: "var(--font-heading)" }}>
+            <h3 className="text-lg font-semibold mb-4" style={{ fontFamily: "var(--font-heading)", color: "var(--pub-fg)" }}>
               Resume
             </h3>
             <div
-              className="lux-surface p-6 cursor-pointer hover:border-[#227774] transition-colors"
+              className="lux-surface p-6 cursor-pointer transition-colors"
               onClick={() => fileInputRef.current?.click()}
             >
               <input
@@ -303,14 +310,14 @@ export function ApplyForm({ jr }: ApplyFormProps) {
               />
               {selectedFile ? (
                 <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-[#227774]/15 flex items-center justify-center flex-shrink-0">
-                    <Upload className="w-5 h-5 text-[#227774]" />
+                  <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: "var(--pub-accent-soft)" }}>
+                    <Upload className="w-5 h-5" style={{ color: "var(--pub-accent)" }} />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-white truncate">
+                    <p className="text-sm font-medium truncate" style={{ color: "var(--pub-fg)" }}>
                       {selectedFile.name}
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs" style={{ color: "var(--pub-fg-subtle)" }}>
                       {formatFileSize(selectedFile.size)}
                     </p>
                   </div>
@@ -321,18 +328,19 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                       setSelectedFile(null);
                       if (fileInputRef.current) fileInputRef.current.value = "";
                     }}
-                    className="ml-auto text-xs text-zinc-500 hover:text-red-400 transition-colors"
+                    className="ml-auto text-xs hover:text-red-400 transition-colors"
+                    style={{ color: "var(--pub-fg-subtle)" }}
                   >
                     Remove
                   </button>
                 </div>
               ) : (
                 <div className="text-center py-4">
-                  <Upload className="w-8 h-8 text-zinc-500 mx-auto mb-3" />
-                  <p className="text-sm text-zinc-400 mb-1">
+                  <Upload className="w-8 h-8 mx-auto mb-3" style={{ color: "var(--pub-fg-subtle)" }} />
+                  <p className="text-sm mb-1" style={{ color: "var(--pub-fg-muted)" }}>
                     Click to upload your resume
                   </p>
-                  <p className="text-xs text-zinc-600">
+                  <p className="text-xs" style={{ color: "var(--pub-fg-subtle)" }}>
                     Accepted formats: PDF, DOCX (max 4MB)
                   </p>
                 </div>
@@ -342,11 +350,11 @@ export function ApplyForm({ jr }: ApplyFormProps) {
 
           {/* ─── About ─── */}
           <div>
-            <h3 className="text-lg font-semibold text-white mb-4" style={{ fontFamily: "var(--font-heading)" }}>
+            <h3 className="text-lg font-semibold mb-4" style={{ fontFamily: "var(--font-heading)", color: "var(--pub-fg)" }}>
               About You
             </h3>
             <div>
-              <label htmlFor="about_self" className={labelClass}>
+              <label htmlFor="about_self" className={labelBase} style={labelStyle}>
                 Tell us about yourself
               </label>
               <textarea
@@ -354,7 +362,7 @@ export function ApplyForm({ jr }: ApplyFormProps) {
                 name="about_self"
                 rows={4}
                 placeholder="Tell us about yourself and why you're interested..."
-                className={inputClass + " resize-none"}
+                className={inputBase + " resize-none"} style={inputStyle}
               />
             </div>
           </div>

@@ -40,7 +40,13 @@ const legalLinks = [
 
 export default function PublicFooter() {
   return (
-    <footer className="border-t border-zinc-800 bg-black">
+    <footer
+      className="border-t"
+      style={{
+        borderColor: "var(--pub-border)",
+        backgroundColor: "var(--pub-bg)",
+      }}
+    >
       <PubContainer>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 py-16">
           {/* Brand Column */}
@@ -53,7 +59,10 @@ export default function PublicFooter() {
                 height={50}
               />
             </Link>
-            <p className="text-sm text-zinc-400 leading-relaxed">
+            <p
+              className="text-sm leading-relaxed"
+              style={{ color: "var(--pub-fg-muted)" }}
+            >
               Finding exceptional talent for ambitious companies.
             </p>
             <div className="flex items-center gap-3 pt-2">
@@ -63,7 +72,12 @@ export default function PublicFooter() {
                   href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="p-2 rounded-full bg-zinc-900/70 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition-colors duration-200"
+                  className="p-2 rounded-full border transition-colors duration-200"
+                  style={{
+                    backgroundColor: "var(--pub-surface)",
+                    borderColor: "var(--pub-border)",
+                    color: "var(--pub-fg-muted)",
+                  }}
                   aria-label={social.label}
                 >
                   <social.icon size={16} />
@@ -74,13 +88,19 @@ export default function PublicFooter() {
 
           {/* Services Column */}
           <div>
-            <h4 className="text-sm font-semibold text-white mb-4">Services</h4>
+            <h4
+              className="text-sm font-semibold mb-4"
+              style={{ color: "var(--pub-fg)" }}
+            >
+              Services
+            </h4>
             <ul className="space-y-3">
               {servicesLinks.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="text-sm text-zinc-400 hover:text-white transition-colors duration-200"
+                    className="text-sm transition-colors duration-200"
+                    style={{ color: "var(--pub-fg-muted)" }}
                   >
                     {link.label}
                   </Link>
@@ -91,13 +111,19 @@ export default function PublicFooter() {
 
           {/* Company Column */}
           <div>
-            <h4 className="text-sm font-semibold text-white mb-4">Company</h4>
+            <h4
+              className="text-sm font-semibold mb-4"
+              style={{ color: "var(--pub-fg)" }}
+            >
+              Company
+            </h4>
             <ul className="space-y-3">
               {companyLinks.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="text-sm text-zinc-400 hover:text-white transition-colors duration-200"
+                    className="text-sm transition-colors duration-200"
+                    style={{ color: "var(--pub-fg-muted)" }}
                   >
                     {link.label}
                   </Link>
@@ -108,13 +134,19 @@ export default function PublicFooter() {
 
           {/* Legal Column */}
           <div>
-            <h4 className="text-sm font-semibold text-white mb-4">Legal</h4>
+            <h4
+              className="text-sm font-semibold mb-4"
+              style={{ color: "var(--pub-fg)" }}
+            >
+              Legal
+            </h4>
             <ul className="space-y-3">
               {legalLinks.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="text-sm text-zinc-400 hover:text-white transition-colors duration-200"
+                    className="text-sm transition-colors duration-200"
+                    style={{ color: "var(--pub-fg-muted)" }}
                   >
                     {link.label}
                   </Link>
@@ -125,20 +157,25 @@ export default function PublicFooter() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="border-t border-zinc-800 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-zinc-500">
+        <div
+          className="border-t py-6 flex flex-col sm:flex-row items-center justify-between gap-4"
+          style={{ borderColor: "var(--pub-border)" }}
+        >
+          <p className="text-xs" style={{ color: "var(--pub-fg-subtle)" }}>
             &copy; {new Date().getFullYear()} Airful. All rights reserved.
           </p>
           <div className="flex items-center gap-6">
             <Link
               href="/privacy"
-              className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+              className="text-xs transition-colors"
+              style={{ color: "var(--pub-fg-subtle)" }}
             >
               Privacy Policy
             </Link>
             <Link
               href="/terms"
-              className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+              className="text-xs transition-colors"
+              style={{ color: "var(--pub-fg-subtle)" }}
             >
               Terms
             </Link>

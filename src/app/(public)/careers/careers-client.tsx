@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Search, Briefcase, MapPin, Clock, Users } from "lucide-react";
 import { PubContainer } from "@/components/public/ui/pub-container";
 import { PubBadge } from "@/components/public/ui/pub-badge";
-import { cn } from "@/lib/utils";
 import type { PublicJR } from "@/lib/public-types";
 
 function timeAgo(dateString: string | null): string {
@@ -76,7 +75,10 @@ export function CareersClient({ jobs }: { jobs: PublicJR[] }) {
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight">
             Join Our <span className="gradient-text">Talent Network</span>
           </h1>
-          <p className="mt-4 text-lg text-zinc-400 max-w-2xl mx-auto">
+          <p
+            className="mt-4 text-lg max-w-2xl mx-auto"
+            style={{ color: "var(--pub-fg-muted)" }}
+          >
             Browse open positions and find your next opportunity
           </p>
         </div>
@@ -84,20 +86,27 @@ export function CareersClient({ jobs }: { jobs: PublicJR[] }) {
         {/* Search + count */}
         <div className="flex flex-col sm:flex-row items-center gap-4 mb-10">
           <div className="relative w-full sm:max-w-md">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+            <Search
+              className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4"
+              style={{ color: "var(--pub-fg-subtle)" }}
+            />
             <input
               type="text"
               value={search}
               onChange={(e) => handleSearch(e.target.value)}
               placeholder="Search by position, tech, or location..."
-              className={cn(
-                "w-full rounded-full bg-zinc-900/70 border border-zinc-700 pl-11 pr-4 py-2.5 text-sm text-zinc-100",
-                "placeholder:text-zinc-500 focus:outline-none focus:border-[#227774] focus:ring-1 focus:ring-[#227774] transition-colors"
-              )}
+              className="w-full rounded-full pl-11 pr-4 py-2.5 text-sm transition-colors focus:outline-none focus:ring-1"
+              style={{
+                backgroundColor: "var(--pub-surface)",
+                border: "1px solid var(--pub-border)",
+                color: "var(--pub-fg)",
+              }}
             />
           </div>
-          <p className="text-sm text-zinc-500 shrink-0">
-            <span className="text-zinc-300 font-medium">{filtered.length}</span>{" "}
+          <p className="text-sm shrink-0" style={{ color: "var(--pub-fg-subtle)" }}>
+            <span style={{ color: "var(--pub-fg-muted)", fontWeight: 500 }}>
+              {filtered.length}
+            </span>{" "}
             open position{filtered.length !== 1 ? "s" : ""}
           </p>
         </div>
@@ -126,7 +135,10 @@ export function CareersClient({ jobs }: { jobs: PublicJR[] }) {
                   className="lux-card rounded-2xl p-6 block group"
                 >
                   {/* Title */}
-                  <h2 className="text-lg font-semibold text-zinc-100 group-hover:text-white transition-colors">
+                  <h2
+                    className="text-lg font-semibold transition-colors"
+                    style={{ color: "var(--pub-fg)" }}
+                  >
                     {job.position_name_text || "Open Position"}
                   </h2>
 
@@ -141,7 +153,10 @@ export function CareersClient({ jobs }: { jobs: PublicJR[] }) {
                   </div>
 
                   {/* Info row */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-4 text-sm text-zinc-400">
+                  <div
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-4 text-sm"
+                    style={{ color: "var(--pub-fg-muted)" }}
+                  >
                     {job.min_years_exp != null && (
                       <span className="flex items-center gap-1.5">
                         <Clock className="h-3.5 w-3.5" />
@@ -177,16 +192,25 @@ export function CareersClient({ jobs }: { jobs: PublicJR[] }) {
                   )}
 
                   {/* Footer: positions + time */}
-                  <div className="flex items-center justify-between mt-5 pt-4 border-t border-zinc-800">
+                  <div
+                    className="flex items-center justify-between mt-5 pt-4 border-t"
+                    style={{ borderColor: "var(--pub-border)" }}
+                  >
                     {job.num_open_positions != null && job.num_open_positions > 0 && (
-                      <span className="flex items-center gap-1.5 text-sm text-zinc-400">
+                      <span
+                        className="flex items-center gap-1.5 text-sm"
+                        style={{ color: "var(--pub-fg-muted)" }}
+                      >
                         <Users className="h-3.5 w-3.5" />
                         {job.num_open_positions} position
                         {job.num_open_positions !== 1 ? "s" : ""}
                       </span>
                     )}
                     {job.created_at && (
-                      <span className="text-xs text-zinc-500 ml-auto">
+                      <span
+                        className="text-xs ml-auto"
+                        style={{ color: "var(--pub-fg-subtle)" }}
+                      >
                         {timeAgo(job.created_at)}
                       </span>
                     )}
@@ -198,11 +222,20 @@ export function CareersClient({ jobs }: { jobs: PublicJR[] }) {
         ) : (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <div className="lux-surface rounded-2xl p-12 max-w-md">
-              <Briefcase className="mx-auto h-10 w-10 text-zinc-500 mb-4" />
-              <h3 className="text-lg font-semibold text-zinc-200">
+              <Briefcase
+                className="mx-auto h-10 w-10 mb-4"
+                style={{ color: "var(--pub-fg-subtle)" }}
+              />
+              <h3
+                className="text-lg font-semibold"
+                style={{ color: "var(--pub-fg)" }}
+              >
                 No open positions right now
               </h3>
-              <p className="mt-2 text-sm text-zinc-500">
+              <p
+                className="mt-2 text-sm"
+                style={{ color: "var(--pub-fg-subtle)" }}
+              >
                 Check back soon! We regularly post new opportunities.
               </p>
             </div>

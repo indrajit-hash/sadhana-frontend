@@ -41,13 +41,31 @@ export default function ProcessSection() {
         {/* Steps grid */}
         <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-6">
           {/* Connecting line - horizontal on desktop */}
-          <div className="hidden lg:block absolute top-10 left-[12.5%] right-[12.5%] h-px bg-zinc-800">
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#227774]/40 to-transparent" />
+          <div
+            className="hidden lg:block absolute top-10 left-[12.5%] right-[12.5%] h-px"
+            style={{ backgroundColor: "var(--pub-border)" }}
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(to right, transparent, var(--pub-accent-glow), transparent)",
+              }}
+            />
           </div>
 
           {/* Connecting line - vertical on mobile */}
-          <div className="lg:hidden absolute top-0 bottom-0 left-10 w-px bg-zinc-800 sm:hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#227774]/40 to-transparent" />
+          <div
+            className="lg:hidden absolute top-0 bottom-0 left-10 w-px sm:hidden"
+            style={{ backgroundColor: "var(--pub-border)" }}
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(to bottom, transparent, var(--pub-accent-glow), transparent)",
+              }}
+            />
           </div>
 
           {steps.map((step) => (
@@ -57,19 +75,34 @@ export default function ProcessSection() {
               data-lux-reveal
             >
               {/* Number badge */}
-              <div className="relative z-10 flex items-center justify-center w-20 h-20 rounded-full border border-[rgba(34,119,116,0.3)] bg-[rgba(34,119,116,0.1)]">
-                <span className="text-lg font-bold text-[#227774]">
+              <div
+                className="relative z-10 flex items-center justify-center w-20 h-20 rounded-full"
+                style={{
+                  border: "1px solid var(--pub-accent-glow)",
+                  backgroundColor: "var(--pub-accent-soft)",
+                }}
+              >
+                <span
+                  className="text-lg font-bold"
+                  style={{ color: "var(--pub-accent)" }}
+                >
                   {step.number}
                 </span>
               </div>
 
               {/* Title */}
-              <h3 className="mt-6 text-lg font-semibold text-white">
+              <h3
+                className="mt-6 text-lg font-semibold"
+                style={{ color: "var(--pub-fg)" }}
+              >
                 {step.title}
               </h3>
 
               {/* Description */}
-              <p className="mt-2 text-sm text-zinc-400 leading-relaxed max-w-xs">
+              <p
+                className="mt-2 text-sm leading-relaxed max-w-xs"
+                style={{ color: "var(--pub-fg-muted)" }}
+              >
                 {step.description}
               </p>
             </div>

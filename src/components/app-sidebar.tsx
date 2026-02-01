@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import { Users, Briefcase, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -153,6 +154,8 @@ export function AppSidebar({ user }: { user: AuthUser }) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {!collapsed && <ThemeToggle className="w-full justify-center" />}
 
           <Tooltip>
             <TooltipTrigger asChild>

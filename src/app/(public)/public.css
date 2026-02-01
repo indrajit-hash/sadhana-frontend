@@ -1,17 +1,68 @@
-/* ─── Airful Public Site Theme ─── */
+/* ─── Airful Public Site Theme — Dark (default) ─── */
 
 :root {
-  --background: #000000;
-  --foreground: #f8fbff;
-  --accent: #227774;
-  --accent-strong: #1b5c59;
-  --accent-glow: rgba(34, 119, 116, 0.35);
-  --accent-soft: rgba(34, 119, 116, 0.12);
-  --accent-foreground: #ffffff;
-  --border: #27272a;
-  --card: #09090b;
-  --card-foreground: #fafafa;
-  --muted: #71717a;
+  --pub-bg: #0a0f0f;
+  --pub-fg: #e8ecef;
+  --pub-fg-muted: #8a9199;
+  --pub-fg-subtle: #5e666d;
+  --pub-accent: #2a9d97;
+  --pub-accent-strong: #1f7a76;
+  --pub-accent-soft: rgba(42, 157, 151, 0.12);
+  --pub-accent-glow: rgba(42, 157, 151, 0.30);
+  --pub-accent-fg: #ffffff;
+  --pub-border: #1e2628;
+  --pub-card: #0e1415;
+  --pub-card-fg: #e8ecef;
+  --pub-surface: rgba(14, 20, 21, 0.7);
+  --pub-glass: rgba(10, 15, 15, 0.65);
+  --pub-header-bg: rgba(10, 15, 15, 0.80);
+  --pub-muted-bg: #71717a;
+
+  /* Legacy aliases for Tailwind theme mapping */
+  --background: var(--pub-bg);
+  --foreground: var(--pub-fg);
+  --accent: var(--pub-accent);
+  --accent-strong: var(--pub-accent-strong);
+  --accent-glow: var(--pub-accent-glow);
+  --accent-soft: var(--pub-accent-soft);
+  --accent-foreground: var(--pub-accent-fg);
+  --border: var(--pub-border);
+  --card: var(--pub-card);
+  --card-foreground: var(--pub-card-fg);
+  --muted: var(--pub-muted-bg);
+}
+
+/* ─── Airful Public Site Theme — Light ─── */
+
+:root.light {
+  --pub-bg: #f8fafb;
+  --pub-fg: #1a2332;
+  --pub-fg-muted: #5a6a7a;
+  --pub-fg-subtle: #8a96a3;
+  --pub-accent: #1f7a76;
+  --pub-accent-strong: #165a57;
+  --pub-accent-soft: rgba(31, 122, 118, 0.08);
+  --pub-accent-glow: rgba(31, 122, 118, 0.15);
+  --pub-accent-fg: #ffffff;
+  --pub-border: #dfe4e8;
+  --pub-card: #ffffff;
+  --pub-card-fg: #1a2332;
+  --pub-surface: rgba(255, 255, 255, 0.8);
+  --pub-glass: rgba(248, 250, 251, 0.75);
+  --pub-header-bg: rgba(248, 250, 251, 0.85);
+  --pub-muted-bg: #edf0f2;
+
+  --background: var(--pub-bg);
+  --foreground: var(--pub-fg);
+  --accent: var(--pub-accent);
+  --accent-strong: var(--pub-accent-strong);
+  --accent-glow: var(--pub-accent-glow);
+  --accent-soft: var(--pub-accent-soft);
+  --accent-foreground: var(--pub-accent-fg);
+  --border: var(--pub-border);
+  --card: var(--pub-card);
+  --card-foreground: var(--pub-card-fg);
+  --muted: var(--pub-muted-bg);
 }
 
 /* ─── Tailwind v4 theme token mapping ─── */
@@ -24,17 +75,28 @@
   --color-card: var(--card);
   --font-sans: var(--font-body);
   --font-mono: var(--font-geist-mono);
+
+  /* Semantic tokens for component use */
+  --color-pub-bg: var(--pub-bg);
+  --color-pub-fg: var(--pub-fg);
+  --color-pub-fg-muted: var(--pub-fg-muted);
+  --color-pub-fg-subtle: var(--pub-fg-subtle);
+  --color-pub-accent: var(--pub-accent);
+  --color-pub-border: var(--pub-border);
+  --color-pub-card: var(--pub-card);
+  --color-pub-card-fg: var(--pub-card-fg);
 }
 
 /* ─── Body ─── */
 body {
-  background-color: var(--background);
+  background-color: var(--pub-bg);
   background-image:
-    radial-gradient(ellipse 80% 60% at 50% -20%, rgba(34, 119, 116, 0.18) 0%, transparent 70%),
-    radial-gradient(ellipse 60% 50% at 80% 50%, rgba(34, 119, 116, 0.08) 0%, transparent 60%),
-    radial-gradient(ellipse 50% 40% at 20% 80%, rgba(34, 119, 116, 0.06) 0%, transparent 50%);
+    radial-gradient(ellipse 80% 60% at 50% -20%, var(--pub-accent-soft) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 80% 50%, rgba(42, 157, 151, 0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 40% at 20% 80%, rgba(42, 157, 151, 0.04) 0%, transparent 50%);
   background-attachment: fixed;
   font-family: var(--font-body);
+  color: var(--pub-fg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -55,7 +117,7 @@ p {
 
 /* ─── Utility: Gradient Text ─── */
 .gradient-text {
-  background: linear-gradient(120deg, #f8fbff 0%, var(--accent) 50%, #9bd5d1 100%);
+  background: linear-gradient(120deg, var(--pub-fg) 0%, var(--pub-accent) 50%, #7ec8c4 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -63,35 +125,35 @@ p {
 
 /* ─── Utility: Glass ─── */
 .glass {
-  background: rgba(4, 12, 12, 0.65);
+  background: var(--pub-glass);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--border);
+  border: 1px solid var(--pub-border);
 }
 
 /* ─── Utility: Glow ─── */
 .glow {
-  box-shadow: 0 0 40px var(--accent-glow);
+  box-shadow: 0 0 40px var(--pub-accent-glow);
 }
 
 .glow-sm {
-  box-shadow: 0 0 20px rgba(34, 119, 116, 0.2);
+  box-shadow: 0 0 20px rgba(42, 157, 151, 0.15);
 }
 
 /* ─── Hero Background ─── */
 .hero-bg {
   background-image:
-    radial-gradient(ellipse 100% 80% at 50% -30%, rgba(34, 119, 116, 0.25) 0%, transparent 70%),
-    radial-gradient(ellipse 60% 50% at 10% 50%, rgba(34, 119, 116, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 50% 60% at 90% 60%, rgba(34, 119, 116, 0.10) 0%, transparent 50%),
-    radial-gradient(ellipse 80% 40% at 50% 120%, rgba(34, 119, 116, 0.08) 0%, transparent 60%);
+    radial-gradient(ellipse 100% 80% at 50% -30%, var(--pub-accent-glow) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 10% 50%, var(--pub-accent-soft) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 90% 60%, rgba(42, 157, 151, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 40% at 50% 120%, rgba(42, 157, 151, 0.06) 0%, transparent 60%);
 }
 
 /* ─── Hero Grid ─── */
 .hero-grid {
   background-image:
-    linear-gradient(rgba(34, 119, 116, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 119, 116, 0.06) 1px, transparent 1px);
+    linear-gradient(rgba(42, 157, 151, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(42, 157, 151, 0.05) 1px, transparent 1px);
   background-size: 60px 60px;
   mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 70%);
   -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 70%);
@@ -99,27 +161,43 @@ p {
 
 /* ─── Card: Lux Card ─── */
 .lux-card {
-  background: linear-gradient(145deg, rgba(9, 9, 11, 0.9) 0%, rgba(4, 12, 12, 0.7) 100%);
+  background: linear-gradient(145deg, var(--pub-surface) 0%, var(--pub-glass) 100%);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--border);
+  border: 1px solid var(--pub-border);
   border-radius: 1rem;
   transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .lux-card:hover {
   transform: translateY(-6px);
-  border-color: var(--accent);
-  box-shadow: 0 0 30px var(--accent-glow);
+  border-color: var(--pub-accent);
+  box-shadow: 0 0 30px var(--pub-accent-glow);
+}
+
+/* Light mode: cards get subtle shadow instead of glow */
+.light .lux-card {
+  background: var(--pub-card);
+  backdrop-filter: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.light .lux-card:hover {
+  box-shadow: 0 4px 20px rgba(31, 122, 118, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 /* ─── Card: Lux Surface ─── */
 .lux-surface {
-  background: rgba(9, 9, 11, 0.6);
+  background: var(--pub-surface);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border);
+  border: 1px solid var(--pub-border);
   border-radius: 0.75rem;
+}
+
+.light .lux-surface {
+  background: var(--pub-card);
+  backdrop-filter: none;
 }
 
 /* ─── Card: Lux Chip ─── */
@@ -130,9 +208,9 @@ p {
   padding: 0.25rem 0.75rem;
   font-size: 0.75rem;
   border-radius: 9999px;
-  background: rgba(34, 119, 116, 0.12);
-  color: var(--accent);
-  border: 1px solid rgba(34, 119, 116, 0.2);
+  background: var(--pub-accent-soft);
+  color: var(--pub-accent);
+  border: 1px solid rgba(42, 157, 151, 0.2);
 }
 
 /* ─── Reveal System ─── */
@@ -164,10 +242,10 @@ html.lux-js [data-lux-reveal].is-visible {
 
 @keyframes pulse-glow {
   0%, 100% {
-    box-shadow: 0 0 20px var(--accent-glow);
+    box-shadow: 0 0 20px var(--pub-accent-glow);
   }
   50% {
-    box-shadow: 0 0 40px var(--accent-glow);
+    box-shadow: 0 0 40px var(--pub-accent-glow);
   }
 }
 
@@ -202,21 +280,21 @@ html.lux-js [data-lux-reveal].is-visible {
 }
 
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: var(--pub-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: var(--pub-border);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: var(--pub-fg-subtle);
 }
 
 /* ─── Selection ─── */
 ::selection {
-  background: rgba(59, 130, 246, 0.3);
+  background: rgba(42, 157, 151, 0.3);
 }
 
 /* ─── Reduced Motion ─── */

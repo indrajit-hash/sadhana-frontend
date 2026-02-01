@@ -51,7 +51,8 @@ export default async function CaseStudyDetailPage({
         {/* Back link */}
         <Link
           href="/case-studies"
-          className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors mb-10"
+          className="inline-flex items-center gap-2 text-sm transition-colors mb-10"
+          style={{ color: "var(--pub-fg-muted)" }}
           data-lux-reveal
         >
           <ArrowLeft className="h-4 w-4" />
@@ -66,7 +67,7 @@ export default async function CaseStudyDetailPage({
             {cs.title}
           </h1>
 
-          <p className="mt-3 text-sm text-zinc-500">
+          <p className="mt-3 text-sm" style={{ color: "var(--pub-fg-subtle)" }}>
             Client: {cs.client}
           </p>
         </div>
@@ -76,10 +77,10 @@ export default async function CaseStudyDetailPage({
           className="lux-surface rounded-2xl p-8 lg:p-10 mt-12"
           data-lux-reveal
         >
-          <h2 className="text-xl font-semibold text-white mb-4">
+          <h2 className="text-xl font-semibold mb-4" style={{ color: "var(--pub-fg)" }}>
             The Challenge
           </h2>
-          <p className="text-zinc-400 leading-relaxed">{cs.challenge}</p>
+          <p className="leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>{cs.challenge}</p>
         </div>
 
         {/* Our Solution */}
@@ -87,10 +88,10 @@ export default async function CaseStudyDetailPage({
           className="lux-surface rounded-2xl p-8 lg:p-10 mt-6"
           data-lux-reveal
         >
-          <h2 className="text-xl font-semibold text-white mb-4">
+          <h2 className="text-xl font-semibold mb-4" style={{ color: "var(--pub-fg)" }}>
             Our Solution
           </h2>
-          <p className="text-zinc-400 leading-relaxed">{cs.solution}</p>
+          <p className="leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>{cs.solution}</p>
         </div>
 
         {/* Results */}
@@ -102,8 +103,8 @@ export default async function CaseStudyDetailPage({
                 key={result}
                 className="lux-surface rounded-xl p-5 flex items-start gap-3"
               >
-                <span className="mt-1.5 h-2 w-2 rounded-full bg-[#227774] shrink-0" />
-                <span className="text-sm text-zinc-300">{result}</span>
+                <span className="mt-1.5 h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: "var(--pub-accent)" }} />
+                <span className="text-sm" style={{ color: "var(--pub-fg-muted)" }}>{result}</span>
               </div>
             ))}
           </div>
@@ -111,7 +112,7 @@ export default async function CaseStudyDetailPage({
 
         {/* Technologies */}
         <div className="mt-12" data-lux-reveal>
-          <h2 className="text-xl font-semibold text-white mb-4">
+          <h2 className="text-xl font-semibold mb-4" style={{ color: "var(--pub-fg)" }}>
             Technologies
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -129,15 +130,15 @@ export default async function CaseStudyDetailPage({
           data-lux-reveal
         >
           <div className="text-center">
-            <p className="text-3xl font-bold text-white">
+            <p className="text-3xl font-bold" style={{ color: "var(--pub-fg)" }}>
               {cs.positions_filled}
             </p>
-            <p className="mt-1 text-sm text-zinc-500">Positions Filled</p>
+            <p className="mt-1 text-sm" style={{ color: "var(--pub-fg-subtle)" }}>Positions Filled</p>
           </div>
-          <div className="h-10 w-px bg-zinc-700" />
+          <div className="h-10 w-px" style={{ backgroundColor: "var(--pub-border)" }} />
           <div className="text-center">
-            <p className="text-3xl font-bold text-white">{cs.timeline}</p>
-            <p className="mt-1 text-sm text-zinc-500">Timeline</p>
+            <p className="text-3xl font-bold" style={{ color: "var(--pub-fg)" }}>{cs.timeline}</p>
+            <p className="mt-1 text-sm" style={{ color: "var(--pub-fg-subtle)" }}>Timeline</p>
           </div>
         </div>
 
@@ -149,7 +150,7 @@ export default async function CaseStudyDetailPage({
           <h2 className="text-2xl sm:text-3xl font-bold">
             Have a similar challenge?
           </h2>
-          <p className="mt-3 text-zinc-400 max-w-md mx-auto">
+          <p className="mt-3 max-w-md mx-auto" style={{ color: "var(--pub-fg-muted)" }}>
             Let us help you find the right talent for your team.
           </p>
           <div className="mt-8">

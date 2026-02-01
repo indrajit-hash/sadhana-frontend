@@ -56,7 +56,8 @@ export default function Hero() {
 
           {/* Subtitle */}
           <motion.p
-            className="mt-6 max-w-2xl text-lg text-zinc-400 leading-relaxed"
+            className="mt-6 max-w-2xl text-lg leading-relaxed"
+            style={{ color: "var(--pub-fg-muted)" }}
             variants={itemVariants}
           >
             Airful connects ambitious companies with exceptional professionals.
@@ -85,13 +86,24 @@ export default function Hero() {
             {stats.map((stat, i) => (
               <div key={stat.label} className="flex items-center gap-8 sm:gap-12">
                 {i > 0 && (
-                  <div className="h-10 w-px bg-zinc-700" />
+                  <div
+                    className="h-10 w-px"
+                    style={{ backgroundColor: "var(--pub-border)" }}
+                  />
                 )}
                 <div className="text-center">
-                  <p className="text-2xl sm:text-3xl font-bold text-white">
+                  <p
+                    className="text-2xl sm:text-3xl font-bold"
+                    style={{ color: "var(--pub-fg)" }}
+                  >
                     {stat.value}
                   </p>
-                  <p className="mt-1 text-sm text-zinc-500">{stat.label}</p>
+                  <p
+                    className="mt-1 text-sm"
+                    style={{ color: "var(--pub-fg-subtle)" }}
+                  >
+                    {stat.label}
+                  </p>
                 </div>
               </div>
             ))}

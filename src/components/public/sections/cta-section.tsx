@@ -12,7 +12,10 @@ export default function CTASection() {
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold">
             Ready to Build Your Team?
           </h2>
-          <p className="mt-4 text-lg text-zinc-400 max-w-xl mx-auto">
+          <p
+            className="mt-4 text-lg max-w-xl mx-auto"
+            style={{ color: "var(--pub-fg-muted)" }}
+          >
             Browse our open positions or get in touch to discuss your hiring
             needs.
           </p>

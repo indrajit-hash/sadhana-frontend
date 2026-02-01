@@ -46,7 +46,10 @@ export default function ServicesOverview() {
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold">
             How We Help You <span className="gradient-text">Build</span>
           </h2>
-          <p className="mt-4 text-lg text-zinc-400 max-w-2xl mx-auto">
+          <p
+            className="mt-4 text-lg max-w-2xl mx-auto"
+            style={{ color: "var(--pub-fg-muted)" }}
+          >
             Three specialized approaches to finding and placing the right talent
           </p>
         </div>
@@ -67,12 +70,18 @@ export default function ServicesOverview() {
                 </div>
 
                 {/* Title */}
-                <h3 className="text-xl font-semibold text-white mb-3">
+                <h3
+                  className="text-xl font-semibold mb-3"
+                  style={{ color: "var(--pub-fg)" }}
+                >
                   {service.title}
                 </h3>
 
                 {/* Description */}
-                <p className="text-zinc-400 text-sm leading-relaxed mb-6">
+                <p
+                  className="text-sm leading-relaxed mb-6"
+                  style={{ color: "var(--pub-fg-muted)" }}
+                >
                   {service.description}
                 </p>
 
@@ -81,9 +90,13 @@ export default function ServicesOverview() {
                   {service.bullets.map((bullet) => (
                     <li
                       key={bullet}
-                      className="flex items-start gap-2 text-sm text-zinc-300"
+                      className="flex items-start gap-2 text-sm"
+                      style={{ color: "var(--pub-fg-muted)" }}
                     >
-                      <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#227774] shrink-0" />
+                      <span
+                        className="mt-1.5 h-1.5 w-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: "var(--pub-accent)" }}
+                      />
                       {bullet}
                     </li>
                   ))}

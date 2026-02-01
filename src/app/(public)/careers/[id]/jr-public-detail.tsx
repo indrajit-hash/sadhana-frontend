@@ -14,7 +14,7 @@ import {
 import { PubContainer } from "@/components/public/ui/pub-container";
 import { PubBadge } from "@/components/public/ui/pub-badge";
 import { PubLinkButton } from "@/components/public/ui/pub-button";
-import { cn } from "@/lib/utils";
+
 import type { PublicJR } from "@/lib/public-types";
 
 export function JRPublicDetail({ jr }: { jr: PublicJR }) {
@@ -54,7 +54,8 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
         {/* Back link */}
         <Link
           href="/careers"
-          className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-100 transition-colors mb-10"
+          className="inline-flex items-center gap-1.5 text-sm transition-colors mb-10"
+          style={{ color: "var(--pub-fg-muted)" }}
         >
           <ArrowLeft className="h-4 w-4" />
           Back to all positions
@@ -62,7 +63,7 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
 
         {/* Hero area */}
         <div className="mb-12">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-zinc-100">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight" style={{ color: "var(--pub-fg)" }}>
             {jr.position_name_text || "Open Position"}
           </h1>
           <div className="flex flex-wrap items-center gap-2 mt-5">
@@ -87,43 +88,43 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
           <div className="lg:col-span-2 space-y-10">
             {/* Requirements */}
             <div>
-              <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-4">
+              <h2 className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: "var(--pub-fg-subtle)" }}>
                 Requirements
               </h2>
               <div className="lux-surface rounded-2xl p-6 space-y-4">
                 {jr.min_years_exp != null && (
                   <div className="flex items-center gap-3 text-sm">
-                    <Clock className="h-4 w-4 text-zinc-500 shrink-0" />
+                    <Clock className="h-4 w-4 shrink-0" style={{ color: "var(--pub-fg-subtle)" }} />
                     <div>
-                      <p className="text-zinc-500 text-xs">Minimum Experience</p>
-                      <p className="text-zinc-200">{jr.min_years_exp}+ years</p>
+                      <p className="text-xs" style={{ color: "var(--pub-fg-subtle)" }}>Minimum Experience</p>
+                      <p style={{ color: "var(--pub-fg)" }}>{jr.min_years_exp}+ years</p>
                     </div>
                   </div>
                 )}
                 {jr.comp_range && (
                   <div className="flex items-center gap-3 text-sm">
-                    <Briefcase className="h-4 w-4 text-zinc-500 shrink-0" />
+                    <Briefcase className="h-4 w-4 shrink-0" style={{ color: "var(--pub-fg-subtle)" }} />
                     <div>
-                      <p className="text-zinc-500 text-xs">Compensation Range</p>
-                      <p className="text-zinc-200">{jr.comp_range}</p>
+                      <p className="text-xs" style={{ color: "var(--pub-fg-subtle)" }}>Compensation Range</p>
+                      <p style={{ color: "var(--pub-fg)" }}>{jr.comp_range}</p>
                     </div>
                   </div>
                 )}
                 {locations && (
                   <div className="flex items-center gap-3 text-sm">
-                    <MapPin className="h-4 w-4 text-zinc-500 shrink-0" />
+                    <MapPin className="h-4 w-4 shrink-0" style={{ color: "var(--pub-fg-subtle)" }} />
                     <div>
-                      <p className="text-zinc-500 text-xs">Preferred Locations</p>
-                      <p className="text-zinc-200">{locations}</p>
+                      <p className="text-xs" style={{ color: "var(--pub-fg-subtle)" }}>Preferred Locations</p>
+                      <p style={{ color: "var(--pub-fg)" }}>{locations}</p>
                     </div>
                   </div>
                 )}
                 {jr.engagement_type && (
                   <div className="flex items-center gap-3 text-sm">
-                    <Users className="h-4 w-4 text-zinc-500 shrink-0" />
+                    <Users className="h-4 w-4 shrink-0" style={{ color: "var(--pub-fg-subtle)" }} />
                     <div>
-                      <p className="text-zinc-500 text-xs">Engagement Type</p>
-                      <p className="text-zinc-200">{jr.engagement_type}</p>
+                      <p className="text-xs" style={{ color: "var(--pub-fg-subtle)" }}>Engagement Type</p>
+                      <p style={{ color: "var(--pub-fg)" }}>{jr.engagement_type}</p>
                     </div>
                   </div>
                 )}
@@ -133,13 +134,13 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
             {/* Technologies */}
             {(mandatoryTechs.length > 0 || optionalTechs.length > 0) && (
               <div>
-                <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-4">
+                <h2 className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: "var(--pub-fg-subtle)" }}>
                   Technologies
                 </h2>
                 <div className="space-y-5">
                   {mandatoryTechs.length > 0 && (
                     <div>
-                      <p className="text-sm text-zinc-400 mb-2">Required:</p>
+                      <p className="text-sm mb-2" style={{ color: "var(--pub-fg-muted)" }}>Required:</p>
                       <div className="flex flex-wrap gap-2">
                         {mandatoryTechs.map((tech) => (
                           <PubBadge key={tech} variant="glow">
@@ -151,7 +152,7 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
                   )}
                   {optionalTechs.length > 0 && (
                     <div>
-                      <p className="text-sm text-zinc-400 mb-2">Nice to have:</p>
+                      <p className="text-sm mb-2" style={{ color: "var(--pub-fg-muted)" }}>Nice to have:</p>
                       <div className="flex flex-wrap gap-2">
                         {optionalTechs.map((tech) => (
                           <PubBadge key={tech} variant="default">
@@ -168,11 +169,11 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
             {/* Job Description */}
             {jr.jd_details && (
               <div>
-                <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-4">
+                <h2 className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: "var(--pub-fg-subtle)" }}>
                   Job Description
                 </h2>
                 <div className="lux-surface rounded-2xl p-6">
-                  <p className="text-sm text-zinc-300 whitespace-pre-wrap leading-relaxed">
+                  <p className="text-sm whitespace-pre-wrap leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
                     {jr.jd_details}
                   </p>
                 </div>
@@ -183,10 +184,10 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
           {/* Right column - 1/3 */}
           <div className="lg:col-span-1">
             <div className="lux-surface rounded-2xl p-6 sticky top-24 space-y-5">
-              <h3 className="text-lg font-semibold text-zinc-100">
+              <h3 className="text-lg font-semibold" style={{ color: "var(--pub-fg)" }}>
                 Interested?
               </h3>
-              <p className="text-sm text-zinc-400 leading-relaxed">
+              <p className="text-sm leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
                 Submit your application and we&apos;ll get back to you.
               </p>
               <PubLinkButton
@@ -199,14 +200,16 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
               </PubLinkButton>
 
               {/* Share row */}
-              <div className="pt-3 border-t border-zinc-800">
-                <p className="text-xs text-zinc-500 mb-2">Share this position</p>
+              <div className="pt-3 border-t" style={{ borderColor: "var(--pub-border)" }}>
+                <p className="text-xs mb-2" style={{ color: "var(--pub-fg-subtle)" }}>Share this position</p>
                 <button
                   onClick={handleCopyLink}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all",
-                    "bg-zinc-900/70 border border-zinc-700 hover:border-zinc-600 text-zinc-300 hover:text-zinc-100"
-                  )}
+                  className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all"
+                  style={{
+                    backgroundColor: "var(--pub-surface)",
+                    border: "1px solid var(--pub-border)",
+                    color: "var(--pub-fg-muted)",
+                  }}
                 >
                   {copied ? (
                     <>

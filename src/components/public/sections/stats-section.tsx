@@ -21,7 +21,12 @@ export default function StatsSection() {
                 <p className="text-3xl sm:text-4xl font-bold gradient-text">
                   {stat.value}
                 </p>
-                <p className="mt-2 text-sm text-zinc-400">{stat.label}</p>
+                <p
+                  className="mt-2 text-sm"
+                  style={{ color: "var(--pub-fg-muted)" }}
+                >
+                  {stat.label}
+                </p>
               </div>
             ))}
           </div>
