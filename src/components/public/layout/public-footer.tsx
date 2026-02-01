@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Linkedin, Twitter, Instagram, Mail } from "lucide-react";
+import { Linkedin, Instagram, Mail } from "lucide-react";
 import { PubContainer } from "@/components/public/ui/pub-container";
 
 const socialLinks = [
@@ -8,11 +8,6 @@ const socialLinks = [
     label: "LinkedIn",
     href: "https://www.linkedin.com/company/airful/",
     icon: Linkedin,
-  },
-  {
-    label: "Twitter",
-    href: "https://twitter.com/airful",
-    icon: Twitter,
   },
   {
     label: "Instagram",
