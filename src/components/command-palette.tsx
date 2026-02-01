@@ -53,7 +53,7 @@ export function CommandPalette() {
           .from("candidates")
           .select("id, full_name, first_name, email, city_of_residence, tech_stack")
           .or(
-            `full_name.ilike.%${q}%,email.ilike.%${q}%,tech_stack.ilike.%${q}%`
+            `full_name.ilike.%${q}%,email.ilike.%${q}%,tech_stack.ilike.%${q}%,resume_text.ilike.%${q}%`
           )
           .limit(6),
         supabase
@@ -79,7 +79,7 @@ export function CommandPalette() {
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
       <CommandInput
-        placeholder="Search candidates, requisitions..."
+        placeholder="Search candidates, requisitions, resumes..."
         value={query}
         onValueChange={setQuery}
       />

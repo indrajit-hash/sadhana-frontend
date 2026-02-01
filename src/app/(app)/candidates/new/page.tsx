@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Upload, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -28,8 +28,70 @@ export default function NewCandidatePage() {
     source_name: "Manual Entry",
   });
 
+  // Resume upload state
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [resumeText, setResumeText] = useState("");
+  const [extractionStatus, setExtractionStatus] = useState<
+    "idle" | "extracting" | "done" | "error"
+  >("idle");
+  const [extractionError, setExtractionError] = useState("");
+
   const set = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleResumeSelect = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const maxSize = 4 * 1024 * 1024;
+    if (file.size > maxSize) {
+      toast.error("File too large. Maximum size is 4MB.");
+      return;
+    }
+
+    if (!file.name.match(/\.(pdf|docx|doc)$/i)) {
+      toast.error("Please upload a PDF or DOCX file.");
+      return;
+    }
+
+    setResumeFile(file);
+    setExtractionStatus("extracting");
+    setExtractionError("");
+    setResumeText("");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/resume/extract", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Extraction failed");
+      }
+
+      const { text } = await res.json();
+      setResumeText(text);
+      setExtractionStatus("done");
+      toast.success("Resume text extracted");
+    } catch (err: any) {
+      setExtractionStatus("error");
+      setExtractionError(err.message || "Failed to extract text");
+      toast.error(err.message || "Failed to extract text from resume");
+    }
+  };
+
+  const clearResume = () => {
+    setResumeFile(null);
+    setResumeText("");
+    setExtractionStatus("idle");
+    setExtractionError("");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,21 +121,55 @@ export default function NewCandidatePage() {
       general_status: "New",
     };
 
+    // Step 1: Insert candidate
     const { data, error } = await supabase
       .from("candidates")
       .insert(payload)
       .select("id")
       .single();
 
-    setLoading(false);
-
     if (error) {
+      setLoading(false);
       toast.error(`Failed to create candidate: ${error.message}`);
       return;
     }
 
+    const candidateId = data.id;
+
+    // Step 2: Upload resume + save extracted text if provided
+    if (resumeFile && resumeText) {
+      try {
+        const sanitizedName = resumeFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const filePath = `${candidateId}/${Date.now()}-${sanitizedName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("resumes")
+          .upload(filePath, resumeFile);
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage
+          .from("resumes")
+          .getPublicUrl(filePath);
+
+        await supabase
+          .from("candidates")
+          .update({
+            resume_url: urlData.publicUrl,
+            resume_text: resumeText,
+          })
+          .eq("id", candidateId);
+      } catch (err: any) {
+        console.error("Resume upload error:", err);
+        toast.error(
+          "Candidate created, but resume upload failed. You can re-upload later."
+        );
+      }
+    }
+
+    setLoading(false);
     toast.success("Candidate created");
-    router.push(`/candidates/${data.id}`);
+    router.push(`/candidates/${candidateId}`);
   };
 
   return (
@@ -236,6 +332,79 @@ export default function NewCandidatePage() {
             </div>
           </div>
 
+          {/* Resume Upload */}
+          <div>
+            <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
+              Resume
+            </h3>
+            <div className="rounded-lg border border-dashed border-border p-5">
+              {!resumeFile ? (
+                <div className="flex flex-col items-center text-center">
+                  <Upload className="h-7 w-7 text-muted-foreground/40 mb-2" />
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Upload a PDF or DOCX resume to extract searchable text
+                  </p>
+                  <label>
+                    <input
+                      type="file"
+                      accept=".pdf,.docx,.doc"
+                      onChange={handleResumeSelect}
+                      className="hidden"
+                    />
+                    <Button type="button" variant="outline" size="sm" asChild>
+                      <span>Choose File</span>
+                    </Button>
+                  </label>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="text-sm font-medium truncate">
+                      {resumeFile.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      ({(resumeFile.size / 1024).toFixed(0)} KB)
+                    </span>
+                    {extractionStatus === "extracting" && (
+                      <span className="flex items-center gap-1 text-xs text-amber-400 shrink-0">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Extracting text...
+                      </span>
+                    )}
+                    {extractionStatus === "done" && (
+                      <span className="text-xs text-green-400 shrink-0">
+                        Text extracted
+                      </span>
+                    )}
+                    {extractionStatus === "error" && (
+                      <span className="text-xs text-red-400 shrink-0">
+                        {extractionError}
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto h-6 w-6 p-0 shrink-0"
+                      onClick={clearResume}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                  {resumeText && (
+                    <div className="rounded-md bg-secondary/30 p-3 max-h-40 overflow-auto">
+                      <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                        {resumeText.slice(0, 1500)}
+                        {resumeText.length > 1500 && "..."}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* About */}
           <div>
             <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
@@ -257,7 +426,10 @@ export default function NewCandidatePage() {
             <Button variant="outline" type="button" asChild>
               <Link href="/candidates">Cancel</Link>
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button
+              type="submit"
+              disabled={loading || extractionStatus === "extracting"}
+            >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Create Candidate
             </Button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -12,6 +12,8 @@ import {
   Plus,
   Download,
   Loader2,
+  Sparkles,
+  X,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -40,6 +42,7 @@ import {
   getStageName,
 } from "@/lib/types";
 import type { Candidate, PipelineStage } from "@/lib/types";
+import type { ParsedSearch } from "@/lib/search-types";
 
 const STAGE_COLORS: Record<PipelineStage, string> = {
   new: "bg-blue-500/15 text-blue-400 border-blue-500/20",
@@ -60,6 +63,17 @@ function formatTechStack(tech: string | null): string[] {
     .slice(0, 6);
 }
 
+// Detects if a query looks like natural language vs simple keywords
+const NL_SIGNALS = /(\d+\+|\d+\s*years?|>\s*\d|<\s*\d|\b(?:in|with|from|at|who|and|or|near|under|above|between|looking|find|show|search|good|strong|senior|junior|mid|experienced|developers?|devs?|engineers?|candidates?|people|someone)\b)/i;
+
+function isNaturalLanguage(q: string): boolean {
+  const trimmed = q.trim();
+  if (trimmed.length < 5) return false;
+  const wordCount = trimmed.split(/\s+/).length;
+  if (wordCount >= 3) return true;
+  return NL_SIGNALS.test(trimmed);
+}
+
 export function CandidatesClient({
   initialCandidates,
   totalCount,
@@ -73,18 +87,130 @@ export function CandidatesClient({
   const [stageFilters, setStageFilters] = useState<PipelineStage[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(initialCandidates.length === 100);
+  const [parsedSearch, setParsedSearch] = useState<ParsedSearch | null>(null);
+  const [nlLoading, setNlLoading] = useState(false);
   const searchTimeout = useRef<NodeJS.Timeout>(null);
+
+  const fetchWithFilters = useCallback(
+    async (parsed: ParsedSearch, stages: PipelineStage[], pageNum: number) => {
+      setLoading(true);
+      let builder = supabase.from("candidates").select(CANDIDATE_COLUMNS);
+      const { filters, freetext_terms } = parsed;
+
+      // Apply structured filters
+      if (filters.tech_stack?.length) {
+        for (const tech of filters.tech_stack) {
+          builder = builder.ilike("tech_stack", `%${tech}%`);
+        }
+      }
+      if (filters.city?.length) {
+        const cityOr = filters.city
+          .map((c) => `city_of_residence.ilike.%${c}%`)
+          .join(",");
+        builder = builder.or(cityOr);
+      }
+      if (filters.country?.length) {
+        const countryOr = filters.country
+          .map((c) => `country_of_residence.ilike.%${c}%`)
+          .join(",");
+        builder = builder.or(countryOr);
+      }
+      if (filters.years_experience_gte != null) {
+        builder = builder.gte("years_experience", filters.years_experience_gte);
+      }
+      if (filters.years_experience_lte != null) {
+        builder = builder.lte("years_experience", filters.years_experience_lte);
+      }
+      if (filters.current_ctc_lpa_gte != null) {
+        builder = builder.gte("current_ctc_lpa", filters.current_ctc_lpa_gte);
+      }
+      if (filters.current_ctc_lpa_lte != null) {
+        builder = builder.lte("current_ctc_lpa", filters.current_ctc_lpa_lte);
+      }
+      if (filters.expected_ctc_lpa_lte != null) {
+        builder = builder.lte(
+          "expected_ctc_lpa",
+          filters.expected_ctc_lpa_lte
+        );
+      }
+      if (filters.notice_period_days_lte != null) {
+        builder = builder.lte(
+          "notice_period_days",
+          filters.notice_period_days_lte
+        );
+      }
+      if (filters.source_name?.length) {
+        const srcOr = filters.source_name
+          .map((s) => `source_name.ilike.%${s}%`)
+          .join(",");
+        builder = builder.or(srcOr);
+      }
+
+      // Freetext terms: only apply when no structured filters exist
+      // (structured filters like tech_stack, city, country are precise enough;
+      //  adding freetext AND would over-filter, e.g. "fullstack devs in Kenya"
+      //  would return 0 because no candidate has "fullstack" literally in their fields)
+      const hasStructuredFilters =
+        filters.tech_stack?.length ||
+        filters.city?.length ||
+        filters.country?.length ||
+        filters.years_experience_gte != null ||
+        filters.years_experience_lte != null ||
+        filters.current_ctc_lpa_gte != null ||
+        filters.current_ctc_lpa_lte != null ||
+        filters.expected_ctc_lpa_lte != null ||
+        filters.notice_period_days_lte != null ||
+        filters.source_name?.length;
+
+      if (freetext_terms.length > 0 && !hasStructuredFilters) {
+        const termClauses = freetext_terms.flatMap((term) => [
+          `full_name.ilike.%${term}%`,
+          `tech_stack.ilike.%${term}%`,
+          `resume_text.ilike.%${term}%`,
+          `about_self.ilike.%${term}%`,
+          `previous_work_exp.ilike.%${term}%`,
+        ]);
+        builder = builder.or(termClauses.join(","));
+      }
+
+      // Stage filters (from dropdown, independent of NL)
+      if (stages.length > 0) {
+        const { PIPELINE_STAGES } = await import("@/lib/types");
+        const allStatuses = stages.flatMap(
+          (s) => PIPELINE_STAGES[s] as unknown as string[]
+        );
+        builder = builder.in("general_status", allStatuses);
+      }
+
+      // NL-parsed general_status filter
+      if (filters.general_status?.length) {
+        builder = builder.in("general_status", filters.general_status);
+      }
+
+      const { data } = await builder
+        .order("created_at", { ascending: false })
+        .range(pageNum * 100, (pageNum + 1) * 100 - 1);
+
+      const results = (data as Candidate[]) || [];
+      if (pageNum === 0) {
+        setCandidates(results);
+      } else {
+        setCandidates((prev) => [...prev, ...results]);
+      }
+      setHasMore(results.length === 100);
+      setLoading(false);
+    },
+    []
+  );
 
   const fetchCandidates = useCallback(
     async (searchQuery: string, stages: PipelineStage[], pageNum: number) => {
       setLoading(true);
-      let builder = supabase
-        .from("candidates")
-        .select(CANDIDATE_COLUMNS);
+      let builder = supabase.from("candidates").select(CANDIDATE_COLUMNS);
 
       if (searchQuery.length >= 2) {
         builder = builder.or(
-          `full_name.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,tech_stack.ilike.%${searchQuery}%,city_of_residence.ilike.%${searchQuery}%`
+          `full_name.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,tech_stack.ilike.%${searchQuery}%,city_of_residence.ilike.%${searchQuery}%,resume_text.ilike.%${searchQuery}%`
         );
       }
 
@@ -117,12 +243,56 @@ export function CandidatesClient({
       setQuery(value);
       setPage(0);
       if (searchTimeout.current) clearTimeout(searchTimeout.current);
-      searchTimeout.current = setTimeout(() => {
+
+      // Clear NL state if query becomes short
+      if (value.length < 3) {
+        setParsedSearch(null);
+        setNlLoading(false);
+      }
+
+      searchTimeout.current = setTimeout(async () => {
+        if (value.length < 2) {
+          setParsedSearch(null);
+          fetchCandidates(value, stageFilters, 0);
+          return;
+        }
+
+        if (isNaturalLanguage(value)) {
+          setNlLoading(true);
+          try {
+            const res = await fetch("/api/search/parse", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ query: value }),
+              signal: AbortSignal.timeout(30000),
+            });
+            const parsed: ParsedSearch = await res.json();
+
+            if (parsed.filters && parsed.freetext_terms && parsed.explanation) {
+              setParsedSearch(parsed);
+              setNlLoading(false);
+              fetchWithFilters(parsed, stageFilters, 0);
+              return;
+            }
+          } catch {
+            // Fallback to keyword search
+          }
+          setNlLoading(false);
+        }
+
+        setParsedSearch(null);
         fetchCandidates(value, stageFilters, 0);
-      }, 300);
+      }, 500);
     },
-    [stageFilters, fetchCandidates]
+    [stageFilters, fetchCandidates, fetchWithFilters]
   );
+
+  const clearNlSearch = useCallback(() => {
+    setParsedSearch(null);
+    setQuery("");
+    setPage(0);
+    fetchCandidates("", stageFilters, 0);
+  }, [stageFilters, fetchCandidates]);
 
   const toggleStageFilter = useCallback(
     (stage: PipelineStage) => {
@@ -131,19 +301,28 @@ export function CandidatesClient({
         : [...stageFilters, stage];
       setStageFilters(updated);
       setPage(0);
-      fetchCandidates(query, updated, 0);
+      if (parsedSearch) {
+        fetchWithFilters(parsedSearch, updated, 0);
+      } else {
+        fetchCandidates(query, updated, 0);
+      }
     },
-    [stageFilters, query, fetchCandidates]
+    [stageFilters, query, parsedSearch, fetchCandidates, fetchWithFilters]
   );
 
   const loadMore = useCallback(() => {
     const next = page + 1;
     setPage(next);
-    fetchCandidates(query, stageFilters, next);
-  }, [page, query, stageFilters, fetchCandidates]);
+    if (parsedSearch) {
+      fetchWithFilters(parsedSearch, stageFilters, next);
+    } else {
+      fetchCandidates(query, stageFilters, next);
+    }
+  }, [page, query, stageFilters, parsedSearch, fetchCandidates, fetchWithFilters]);
 
   const exportCsv = useCallback(() => {
-    const header = "Name,Email,Phone,City,Country,Experience,Tech Stack,Status,Source\n";
+    const header =
+      "Name,Email,Phone,City,Country,Experience,Tech Stack,Status,Source\n";
     const rows = candidates
       .map(
         (c) =>
@@ -159,6 +338,58 @@ export function CandidatesClient({
     URL.revokeObjectURL(url);
   }, [candidates]);
 
+  // Build filter badges from parsed search
+  const filterBadges: { label: string; key: string }[] = [];
+  if (parsedSearch) {
+    const f = parsedSearch.filters;
+    if (f.tech_stack?.length)
+      f.tech_stack.forEach((t) =>
+        filterBadges.push({ label: t, key: `tech-${t}` })
+      );
+    if (f.city?.length)
+      f.city.forEach((c) =>
+        filterBadges.push({ label: c, key: `city-${c}` })
+      );
+    if (f.country?.length)
+      f.country.forEach((c) =>
+        filterBadges.push({ label: c, key: `country-${c}` })
+      );
+    if (f.years_experience_gte != null)
+      filterBadges.push({
+        label: `${f.years_experience_gte}+ yrs`,
+        key: "exp-gte",
+      });
+    if (f.years_experience_lte != null)
+      filterBadges.push({
+        label: `≤${f.years_experience_lte} yrs`,
+        key: "exp-lte",
+      });
+    if (f.current_ctc_lpa_gte != null)
+      filterBadges.push({
+        label: `CTC ≥${f.current_ctc_lpa_gte}L`,
+        key: "ctc-gte",
+      });
+    if (f.current_ctc_lpa_lte != null)
+      filterBadges.push({
+        label: `CTC ≤${f.current_ctc_lpa_lte}L`,
+        key: "ctc-lte",
+      });
+    if (f.expected_ctc_lpa_lte != null)
+      filterBadges.push({
+        label: `Exp CTC ≤${f.expected_ctc_lpa_lte}L`,
+        key: "exp-ctc-lte",
+      });
+    if (f.notice_period_days_lte != null)
+      filterBadges.push({
+        label: `NP ≤${f.notice_period_days_lte}d`,
+        key: "np-lte",
+      });
+    if (f.source_name?.length)
+      f.source_name.forEach((s) =>
+        filterBadges.push({ label: `Source: ${s}`, key: `src-${s}` })
+      );
+  }
+
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
@@ -166,7 +397,8 @@ export function CandidatesClient({
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Candidates</h1>
           <p className="text-sm text-muted-foreground">
-            {totalCount.toLocaleString()} total &middot; {candidates.length} loaded
+            {totalCount.toLocaleString()} total &middot; {candidates.length}{" "}
+            loaded
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -184,63 +416,116 @@ export function CandidatesClient({
       </div>
 
       {/* Search + Filters */}
-      <div className="flex items-center gap-3 border-b border-border px-6 py-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search name, email, skills, city..."
-            value={query}
-            onChange={(e) => handleSearch(e.target.value)}
-            className="h-8 pl-9 text-sm bg-secondary/30"
-          />
+      <div className="flex flex-col border-b border-border">
+        <div className="flex items-center gap-3 px-6 py-3">
+          <div className="relative flex-1 max-w-md">
+            {nlLoading ? (
+              <Sparkles className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-400 animate-pulse" />
+            ) : parsedSearch ? (
+              <Sparkles className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-amber-400" />
+            ) : (
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            )}
+            <Input
+              placeholder="Search name, email, skills, or try: &quot;React devs in Bangalore with 5+ years&quot;"
+              value={query}
+              onChange={(e) => handleSearch(e.target.value)}
+              className="h-8 pl-9 text-sm bg-secondary/30"
+            />
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8">
+                <Filter className="mr-1.5 h-3.5 w-3.5" />
+                Stage
+                {stageFilters.length > 0 && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-1.5 h-4 px-1 text-[10px]"
+                  >
+                    {stageFilters.length}
+                  </Badge>
+                )}
+                <ChevronDown className="ml-1 h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48">
+              <DropdownMenuLabel>Pipeline Stage</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {(
+                [
+                  "new",
+                  "screening",
+                  "testing",
+                  "interview",
+                  "offer",
+                  "closed",
+                  "rejected",
+                ] as PipelineStage[]
+              ).map((stage) => (
+                <DropdownMenuCheckboxItem
+                  key={stage}
+                  checked={stageFilters.includes(stage)}
+                  onCheckedChange={() => toggleStageFilter(stage)}
+                >
+                  {getStageName(stage)}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {stageFilters.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs text-muted-foreground"
+              onClick={() => {
+                setStageFilters([]);
+                setPage(0);
+                if (parsedSearch) {
+                  fetchWithFilters(parsedSearch, [], 0);
+                } else {
+                  fetchCandidates(query, [], 0);
+                }
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
+
+          {loading && (
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+          )}
         </div>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8">
-              <Filter className="mr-1.5 h-3.5 w-3.5" />
-              Stage
-              {stageFilters.length > 0 && (
-                <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">
-                  {stageFilters.length}
-                </Badge>
-              )}
-              <ChevronDown className="ml-1 h-3 w-3" />
+        {/* NL explanation bar */}
+        {parsedSearch && (
+          <div className="flex items-center gap-2 px-6 pb-3 pt-0">
+            <Sparkles className="h-3 w-3 shrink-0 text-amber-400" />
+            <span className="text-xs text-muted-foreground">
+              {parsedSearch.explanation}
+            </span>
+            <div className="flex flex-wrap gap-1 ml-1">
+              {filterBadges.map((b) => (
+                <span
+                  key={b.key}
+                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                >
+                  {b.label}
+                </span>
+              ))}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-5 ml-auto px-1.5 text-xs text-muted-foreground hover:text-foreground"
+              onClick={clearNlSearch}
+            >
+              <X className="h-3 w-3" />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-48">
-            <DropdownMenuLabel>Pipeline Stage</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {(
-              ["new", "screening", "testing", "interview", "offer", "closed", "rejected"] as PipelineStage[]
-            ).map((stage) => (
-              <DropdownMenuCheckboxItem
-                key={stage}
-                checked={stageFilters.includes(stage)}
-                onCheckedChange={() => toggleStageFilter(stage)}
-              >
-                {getStageName(stage)}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {stageFilters.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 text-xs text-muted-foreground"
-            onClick={() => {
-              setStageFilters([]);
-              setPage(0);
-              fetchCandidates(query, [], 0);
-            }}
-          >
-            Clear filters
-          </Button>
+          </div>
         )}
-
-        {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
 
       {/* Table */}
@@ -261,7 +546,8 @@ export function CandidatesClient({
             {candidates.map((c) => {
               const stage = getStageForStatus(c.general_status);
               const skills = formatTechStack(c.tech_stack);
-              const name = c.full_name || c.first_name || c.email || "Unknown";
+              const name =
+                c.full_name || c.first_name || c.email || "Unknown";
 
               return (
                 <TableRow
@@ -316,7 +602,9 @@ export function CandidatesClient({
                         {c.years_experience}y
                       </div>
                     ) : (
-                      <span className="text-xs text-muted-foreground/50">&mdash;</span>
+                      <span className="text-xs text-muted-foreground/50">
+                        &mdash;
+                      </span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -374,7 +662,9 @@ export function CandidatesClient({
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
             <Search className="mb-3 h-8 w-8" />
             <p className="text-sm">No candidates found</p>
-            <p className="text-xs mt-1">Try adjusting your search or filters</p>
+            <p className="text-xs mt-1">
+              Try adjusting your search or filters
+            </p>
           </div>
         )}
       </ScrollArea>

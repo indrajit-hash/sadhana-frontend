@@ -87,6 +87,63 @@ src/app/(app)/jrs/new/page.tsx                — Client: add JR form
 - **Session 1:** Created 28-table Supabase schema, loaded 26K candidates from 93+ CSVs, seeded reference tables
 - **Session 2:** Wired old frontend to Supabase, deployed to Vercel, fixed race conditions. Found fundamental UI mismatch — old frontend was a resume analyzer, not a recruitment platform. Decision: build from scratch.
 
+---
+
+## Session 4 — 2026-01-31
+
+### Context
+Adding resume upload with text extraction to make resumes searchable across the platform.
+
+### Decisions Made
+- **Text extraction over OCR:** Using `pdf-parse` v2 (PDFParse class) + `mammoth` for text extraction from PDF/DOCX. True OCR for scanned images out of scope (covers 95%+ of resumes).
+- **Next.js API route:** First API route in the project (`/api/resume/extract`). Required because pdf-parse needs Node.js (can't run in browser).
+- **Same table storage:** `resume_text TEXT` column on `candidates` table (1:1 relationship, no joins for search).
+- **Not in CANDIDATE_COLUMNS:** `resume_text` excluded from list queries to avoid fetching large text blobs. Detail page uses `select("*")` so gets it automatically. Search `.or()` filters run server-side regardless of `.select()`.
+- **Supabase Storage:** Created `resumes` public bucket with anon INSERT/SELECT/DELETE policies.
+- **Non-blocking upload:** Candidate creation succeeds even if resume upload fails.
+- **Turbopack compatibility:** Next.js 16 defaults to Turbopack; added `turbopack.resolveAlias` config alongside webpack alias for `canvas: false` (pdf-parse dependency).
+
+### Completed
+- [x] Added `resume_text TEXT` column to `candidates` table
+- [x] Created `resumes` Supabase Storage bucket with public policies
+- [x] Installed `pdf-parse` v2.4.5, `mammoth`, `@types/pdf-parse`
+- [x] Created `src/app/api/resume/extract/route.ts` — POST endpoint for PDF/DOCX text extraction
+- [x] Added `resume_text` to `Candidate` interface in `types.ts`
+- [x] Updated `next.config.ts` with Turbopack + webpack canvas alias
+- [x] Modified Add Candidate form with resume upload UI (dashed drop zone, file validation, extraction status, text preview)
+- [x] Added `resume_text.ilike` to search in `candidates-client.tsx` and `command-palette.tsx`
+- [x] Updated search placeholder text to mention resume search
+- [x] Added "Resume" tab to candidate detail page (shows extracted text + download link)
+- [x] Build clean, deployed to Vercel production
+- [x] Browser-tested: Add Candidate form shows Resume section, candidate detail shows Resume tab
+
+### New Files
+```
+src/app/api/resume/extract/route.ts  — POST: PDF/DOCX text extraction via pdf-parse/mammoth
+```
+
+### Modified Files
+```
+src/app/(app)/candidates/new/page.tsx         — Resume upload UI + extraction flow
+src/app/(app)/candidates/[id]/candidate-detail.tsx — Resume tab added
+src/app/(app)/candidates/candidates-client.tsx — resume_text added to search
+src/components/command-palette.tsx              — resume_text added to search
+src/lib/types.ts                               — resume_text field added to Candidate
+next.config.ts                                 — Turbopack resolveAlias + webpack canvas alias
+```
+
+### Routes (updated)
+```
+/                     → Redirect to /candidates
+/api/resume/extract   → ƒ POST: Extract text from PDF/DOCX (NEW)
+/candidates           → ƒ Server-rendered candidate table
+/candidates/[id]      → ƒ Candidate detail with Overview/Experience/Notes/Resume tabs
+/candidates/new       → ○ Add candidate form with resume upload
+/jrs                  → ƒ JR list
+/jrs/[id]             → ƒ JR detail
+/jrs/new              → ○ Add JR form
+```
+
 ### Known Issues / Future Work
 1. **Email column data quality:** Some `technical-heads-us-startups` candidates have company name in `email` field (Apollo.io export artifact). Shows as subtitle under name.
 2. **Skills quality:** AI-Screener candidates have BuiltWith web tech detection data (Gmail, Cloudflare DNS) instead of programming skills in `tech_stack`. Needs ETL cleanup.
@@ -96,9 +153,11 @@ src/app/(app)/jrs/new/page.tsx                — Client: add JR form
 6. **Search:** Currently searches full table via Supabase `.or()` — works for 26K rows but may need full-text search indexes for larger datasets.
 
 ### Next Steps (for next session)
-1. Add sort controls to candidates table (by experience, name, CTC)
-2. Add "Tag to JR" action button on candidate detail page
-3. Add Supabase Auth (email/password login)
-4. Clean up email/tech_stack data quality issues via ETL
-5. Add RLS policies before sharing externally
-6. Phase 2: Analytics dashboard, email outreach via Resend
+1. Add resume upload to existing candidate detail page (re-upload capability)
+2. Add sort controls to candidates table (by experience, name, CTC)
+3. Add "Tag to JR" action button on candidate detail page
+4. Add Supabase Auth (email/password login)
+5. Clean up email/tech_stack data quality issues via ETL
+6. Add RLS policies before sharing externally
+7. Consider GIN full-text index on `resume_text` if search performance degrades
+8. Phase 2: Analytics dashboard, email outreach via Resend

@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Globe,
   FileText,
+  Download,
   Linkedin,
   Github,
   IndianRupee,
@@ -73,6 +74,11 @@ function InfoRow({
       </div>
     </div>
   );
+}
+
+function isValidUrl(s: string | null | undefined): boolean {
+  if (!s) return false;
+  return s.startsWith("http://") || s.startsWith("https://");
 }
 
 export function CandidateDetail({
@@ -184,6 +190,12 @@ export function CandidateDetail({
               >
                 Notes
               </TabsTrigger>
+              <TabsTrigger
+                value="resume"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-0 pb-3"
+              >
+                Resume
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="mt-6">
@@ -281,8 +293,14 @@ export function CandidateDetail({
                     <InfoRow
                       icon={FileText}
                       label="Resume"
-                      value={c.resume_url ? "Download" : null}
-                      href={c.resume_url}
+                      value={
+                        isValidUrl(c.resume_url)
+                          ? "Download"
+                          : c.resume_url
+                            ? c.resume_url
+                            : null
+                      }
+                      href={isValidUrl(c.resume_url) ? c.resume_url : undefined}
                     />
                   </div>
                 </div>
@@ -421,6 +439,63 @@ export function CandidateDetail({
                   </p>
                 )}
               </div>
+            </TabsContent>
+
+            <TabsContent value="resume" className="mt-6">
+              {c.resume_text ? (
+                <div className="space-y-4">
+                  {isValidUrl(c.resume_url) && (
+                    <div>
+                      <Button variant="outline" size="sm" asChild>
+                        <a
+                          href={c.resume_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Download className="mr-1.5 h-3.5 w-3.5" />
+                          Download Original
+                        </a>
+                      </Button>
+                    </div>
+                  )}
+                  <div className="rounded-lg border border-border bg-card p-4">
+                    <p className="text-sm text-foreground/80 whitespace-pre-wrap leading-relaxed">
+                      {c.resume_text}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+                  <FileText className="mb-3 h-8 w-8" />
+                  {c.resume_url && !isValidUrl(c.resume_url) ? (
+                    <>
+                      <p className="text-sm">Resume file not available for download</p>
+                      <p className="text-xs mt-1 text-muted-foreground/60">
+                        Original file: {c.resume_url}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm">No resume uploaded</p>
+                  )}
+                  {isValidUrl(c.resume_url) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      asChild
+                    >
+                      <a
+                        href={c.resume_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Download className="mr-1.5 h-3.5 w-3.5" />
+                        Download File
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              )}
             </TabsContent>
           </Tabs>
         </div>
