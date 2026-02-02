@@ -151,6 +151,9 @@ export function AppSidebar({ user }: { user: AuthUser }) {
               <div className="px-2 py-1.5">
                 <p className="text-sm font-medium">{user.displayName}</p>
                 <p className="text-xs text-muted-foreground">{user.email}</p>
+                <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-primary/70">
+                  {user.role}
+                </p>
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut}>

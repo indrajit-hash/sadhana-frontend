@@ -6,6 +6,7 @@ export interface AuthUser {
   email: string;
   displayName: string;
   organizationId: string | null;
+  role: string;
 }
 
 const AuthContext = createContext<AuthUser | null>(null);

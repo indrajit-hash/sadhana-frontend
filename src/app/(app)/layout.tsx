@@ -31,7 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let organizationId: string | null = null;
   const { data: profile } = await supabase
     .from("profiles")
-    .select("organization_id")
+    .select("organization_id, role")
     .eq("id", user.id)
     .single();
 
@@ -57,6 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     email: user.email || "",
     displayName,
     organizationId,
+    role: profile?.role || "recruiter",
   };
 
   return (
