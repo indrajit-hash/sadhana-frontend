@@ -14,7 +14,7 @@ async function getJR(id: string) {
     supabase.from("demand_status_definitions").select("id, status_name").order("sort_order"),
     supabase.from("clients").select("id, name").order("name"),
     supabase.from("end_user_clients").select("id, name").order("name"),
-    supabase.from("team_members").select("id, full_name").order("full_name"),
+    supabase.from("team_members").select("id, first_name, last_name").order("first_name"),
   ]);
 
   if (jrRes.error || !jrRes.data) return null;
@@ -38,7 +38,7 @@ async function getJR(id: string) {
     statuses: (statusesRes.data ?? []).map((s) => ({ value: s.id, label: s.status_name })),
     clients: (clientsRes.data ?? []).map((c) => ({ value: c.id, label: c.name })),
     endUserClients: (eucRes.data ?? []).map((e) => ({ value: e.id, label: e.name })),
-    teamMembers: (teamRes.data ?? []).map((t) => ({ value: t.id, label: t.full_name })),
+    teamMembers: (teamRes.data ?? []).map((t: any) => ({ value: t.id, label: `${t.first_name || ""} ${t.last_name || ""}`.trim() })),
   };
 
   return { jr, taggedCandidates, lookups };

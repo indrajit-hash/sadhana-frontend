@@ -171,7 +171,50 @@ export interface JRLookupData {
 
 export interface CandidateLookupData {
   teamMembers: LookupOption[];
+  jobRequisitions: LookupOption[];
 }
+
+// Interview module
+export type InterviewType = 'general_screening' | 'technical' | 'client' | 'culture_screen';
+
+export interface Interview {
+  id: string;
+  organization_id: string;
+  candidate_id: string;
+  job_requisition_id: string | null;
+  interview_type: InterviewType;
+  interview_date: string | null;
+  date_raw: string | null;
+  interviewer_id: string | null;
+  interviewer_name: string | null;
+  attitude_score: number | null;
+  comms_score: number | null;
+  technical_score: number | null;
+  notice_period_check: string | null;
+  salary_range_check: string | null;
+  job_offer_in_hand: string | null;
+  doj_if_offer: string | null;
+  reason_for_change: string | null;
+  qualitative_feedback: string | null;
+  jr_qualification_notes: string | null;
+  recording_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export const INTERVIEW_TYPE_LABELS: Record<InterviewType, string> = {
+  general_screening: 'General Screening',
+  technical: 'Technical',
+  client: 'Client',
+  culture_screen: 'Culture Screen',
+};
+
+export const INTERVIEW_TYPE_COLORS: Record<InterviewType, string> = {
+  general_screening: 'bg-blue-500/15 text-blue-400 border-blue-500/20',
+  technical: 'bg-purple-500/15 text-purple-400 border-purple-500/20',
+  client: 'bg-amber-500/15 text-amber-400 border-amber-500/20',
+  culture_screen: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/20',
+};
 
 export const JR_COLUMNS =
   "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, preferred_countries, priority, engagement_type, mandatory_technologies, optional_technologies, jd_details, hiring_industry_type, naukri_post_status, linkedin_post_status, target_closure_date, share_with_partners, published_on_website, created_at, updated_at";

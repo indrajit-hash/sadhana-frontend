@@ -1,27 +1,37 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { CandidateDetail } from "./candidate-detail";
-import type { CandidateLookupData } from "@/lib/types";
+import type { CandidateLookupData, Interview } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 async function getCandidate(id: string) {
   const supabase = await createClient();
 
-  // Fetch candidate + technologies + lookup tables in parallel
-  const [candidateRes, techRes, teamRes] = await Promise.all([
+  // Fetch candidate + technologies + interviews + lookup tables in parallel
+  const [candidateRes, techRes, interviewsRes, teamRes, jrRes] = await Promise.all([
     supabase.from("candidates").select("*").eq("id", id).single(),
     supabase
       .from("candidate_technologies")
       .select("technology_id, technologies(name, category)")
       .eq("candidate_id", id),
-    supabase.from("team_members").select("id, full_name").order("full_name"),
+    supabase
+      .from("interviews")
+      .select("*")
+      .eq("candidate_id", id)
+      .order("interview_date", { ascending: false, nullsFirst: false }),
+    supabase.from("team_members").select("id, first_name, last_name").order("first_name"),
+    supabase.from("job_requisitions").select("id, jr_number, position_name_text").order("jr_number"),
   ]);
 
   if (candidateRes.error || !candidateRes.data) return null;
 
   const lookups: CandidateLookupData = {
-    teamMembers: (teamRes.data ?? []).map((t) => ({ value: t.id, label: t.full_name })),
+    teamMembers: (teamRes.data ?? []).map((t: any) => ({ value: t.id, label: `${t.first_name || ""} ${t.last_name || ""}`.trim() })),
+    jobRequisitions: (jrRes.data ?? []).map((j) => ({
+      value: j.id,
+      label: `${j.jr_number || "—"} · ${j.position_name_text || "Untitled"}`,
+    })),
   };
 
   return {
@@ -31,6 +41,7 @@ async function getCandidate(id: string) {
         name: t.technologies?.name || "Unknown",
         category: t.technologies?.category || null,
       })) || [],
+    interviews: (interviewsRes.data as Interview[]) || [],
     lookups,
   };
 }
@@ -49,6 +60,7 @@ export default async function CandidateDetailPage({
     <CandidateDetail
       candidate={result.candidate}
       technologies={result.technologies}
+      interviews={result.interviews}
       lookups={result.lookups}
     />
   );

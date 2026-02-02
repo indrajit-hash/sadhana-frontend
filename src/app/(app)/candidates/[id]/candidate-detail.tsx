@@ -10,16 +10,37 @@ import {
   ExternalLink,
   FileText,
   Download,
+  Plus,
+  Pencil,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InlineEdit } from "@/components/ui/inline-edit";
-import { getStageForStatus, getStageName } from "@/lib/types";
-import type { Candidate, CandidateLookupData, PipelineStage } from "@/lib/types";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { getStageForStatus, getStageName, INTERVIEW_TYPE_LABELS, INTERVIEW_TYPE_COLORS } from "@/lib/types";
+import type { Candidate, CandidateLookupData, PipelineStage, Interview, InterviewType } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth-context";
 
 const supabase = createClient();
 
@@ -59,16 +80,66 @@ function isValidUrl(s: string | null | undefined): boolean {
   return s.startsWith("http://") || s.startsWith("https://");
 }
 
+// ─── Score Dots Component ───
+function ScoreDots({ score, label }: { score: number | null; label: string }) {
+  if (score === null) return <span className="text-xs text-muted-foreground">{label}: —</span>;
+  return (
+    <span className="text-xs text-muted-foreground">
+      {label}:{" "}
+      {Array.from({ length: 5 }, (_, i) => (
+        <span key={i} className={i < score ? "text-primary" : "text-muted-foreground/30"}>●</span>
+      ))}
+    </span>
+  );
+}
+
+// ─── Empty Interview Form ───
+function emptyInterview(candidateId: string, organizationId: string): Omit<Interview, "id" | "created_at" | "updated_at"> {
+  return {
+    organization_id: organizationId,
+    candidate_id: candidateId,
+    job_requisition_id: null,
+    interview_type: "general_screening",
+    interview_date: null,
+    date_raw: null,
+    interviewer_id: null,
+    interviewer_name: null,
+    attitude_score: null,
+    comms_score: null,
+    technical_score: null,
+    notice_period_check: null,
+    salary_range_check: null,
+    job_offer_in_hand: null,
+    doj_if_offer: null,
+    reason_for_change: null,
+    qualitative_feedback: null,
+    jr_qualification_notes: null,
+    recording_url: null,
+  };
+}
+
 export function CandidateDetail({
   candidate: initialCandidate,
   technologies,
+  interviews: initialInterviews,
   lookups,
 }: {
   candidate: Candidate;
   technologies: Tech[];
+  interviews: Interview[];
   lookups: CandidateLookupData;
 }) {
   const [c, setC] = useState<Candidate>(initialCandidate);
+  const [interviews, setInterviews] = useState<Interview[]>(initialInterviews);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingInterview, setEditingInterview] = useState<Interview | null>(null);
+  const [formData, setFormData] = useState<Omit<Interview, "id" | "created_at" | "updated_at">>(
+    emptyInterview("", "")
+  );
+  const [saving, setSaving] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const auth = useAuth();
 
   const stage = getStageForStatus(c.general_status);
   const name = c.full_name || c.first_name || c.email || "Unknown";
@@ -106,6 +177,69 @@ export function CandidateDetail({
     }
     toast.success("Updated");
     return true;
+  };
+
+  // ─── Interview CRUD ───
+  const openAddDialog = () => {
+    setEditingInterview(null);
+    setFormData(emptyInterview(c.id, c.organization_id));
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (iv: Interview) => {
+    setEditingInterview(iv);
+    const { id, created_at, updated_at, ...rest } = iv;
+    setFormData(rest);
+    setDialogOpen(true);
+  };
+
+  const handleSaveInterview = async () => {
+    setSaving(true);
+    if (editingInterview) {
+      const { error, data } = await supabase
+        .from("interviews")
+        .update(formData)
+        .eq("id", editingInterview.id)
+        .select()
+        .single();
+      if (error) {
+        toast.error("Failed to update interview");
+        setSaving(false);
+        return;
+      }
+      setInterviews((prev) => prev.map((iv) => (iv.id === editingInterview.id ? data : iv)));
+      toast.success("Interview updated");
+    } else {
+      const { error, data } = await supabase
+        .from("interviews")
+        .insert(formData)
+        .select()
+        .single();
+      if (error) {
+        toast.error("Failed to create interview");
+        setSaving(false);
+        return;
+      }
+      setInterviews((prev) => [data, ...prev]);
+      toast.success("Interview added");
+    }
+    setSaving(false);
+    setDialogOpen(false);
+  };
+
+  const handleDeleteInterview = async (id: string) => {
+    const { error } = await supabase.from("interviews").delete().eq("id", id);
+    if (error) {
+      toast.error("Failed to delete interview");
+      return;
+    }
+    setInterviews((prev) => prev.filter((iv) => iv.id !== id));
+    setDeleteConfirmId(null);
+    toast.success("Interview deleted");
+  };
+
+  const updateForm = (field: string, value: any) => {
+    setFormData((prev) => ({ ...prev, [field]: value || null }));
   };
 
   return (
@@ -270,14 +404,118 @@ export function CandidateDetail({
                     <InlineEdit type="text" label="JR Status" fieldName="jr_status" value={c.jr_status} onSave={handleFieldSave} readOnly />
                   </SectionCard>
 
-                  {/* Interview & Assessment */}
-                  <SectionHeader>Interview &amp; Assessment</SectionHeader>
-                  <SectionCard>
-                    <InlineEdit type="text" label="General Interview Score" fieldName="general_interview_score" value={c.general_interview_score} onSave={handleFieldSave} />
-                    <InlineEdit type="text" label="JR-Specific Interview Score" fieldName="jr_specific_interview_score" value={c.jr_specific_interview_score} onSave={handleFieldSave} />
-                    <InlineEdit type="url" label="Interview Recording" fieldName="interview_recording_url" value={c.interview_recording_url} onSave={handleFieldSave} />
-                    <InlineEdit type="url" label="Culture Screen Recording" fieldName="culture_screen_recording" value={c.culture_screen_recording} onSave={handleFieldSave} />
-                  </SectionCard>
+                  {/* Interviews */}
+                  <div className="flex items-center justify-between mb-2 mt-1">
+                    <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      Interviews ({interviews.length})
+                    </h3>
+                    <Button variant="outline" size="sm" className="h-7 text-xs" onClick={openAddDialog}>
+                      <Plus className="mr-1 h-3 w-3" />
+                      Add
+                    </Button>
+                  </div>
+                  {interviews.length === 0 ? (
+                    <SectionCard>
+                      <p className="text-sm text-muted-foreground text-center py-3">No interviews recorded</p>
+                    </SectionCard>
+                  ) : (
+                    <div className="space-y-2">
+                      {interviews.map((iv) => {
+                        const isExpanded = expandedId === iv.id;
+                        const typeLbl = INTERVIEW_TYPE_LABELS[iv.interview_type as InterviewType] || iv.interview_type;
+                        const typeColor = INTERVIEW_TYPE_COLORS[iv.interview_type as InterviewType] || "";
+                        const dateStr = iv.interview_date
+                          ? new Date(iv.interview_date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+                          : iv.date_raw || null;
+                        const interviewer = iv.interviewer_name ||
+                          (iv.interviewer_id ? lookups.teamMembers.find((t) => t.value === iv.interviewer_id)?.label : null);
+                        const jrLabel = iv.job_requisition_id
+                          ? lookups.jobRequisitions.find((j) => j.value === iv.job_requisition_id)?.label
+                          : null;
+
+                        return (
+                          <SectionCard key={iv.id} className="p-3">
+                            {/* Header row */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <Badge variant="outline" className={`text-[10px] ${typeColor}`}>{typeLbl}</Badge>
+                                  {dateStr && <span className="text-xs text-muted-foreground">{dateStr}</span>}
+                                  {interviewer && (
+                                    <>
+                                      <span className="text-xs text-muted-foreground">·</span>
+                                      <span className="text-xs font-medium">{interviewer}</span>
+                                    </>
+                                  )}
+                                </div>
+                                {jrLabel && (
+                                  <p className="text-[10px] text-muted-foreground mt-0.5">JR: {jrLabel}</p>
+                                )}
+                                {/* Scores row */}
+                                <div className="flex items-center gap-3 mt-1.5">
+                                  <ScoreDots score={iv.attitude_score} label="Attitude" />
+                                  <ScoreDots score={iv.comms_score} label="Comms" />
+                                  <ScoreDots score={iv.technical_score} label="Technical" />
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => openEditDialog(iv)}>
+                                  <Pencil className="h-3 w-3" />
+                                </Button>
+                                <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-destructive/70 hover:text-destructive" onClick={() => setDeleteConfirmId(iv.id)}>
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                                <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setExpandedId(isExpanded ? null : iv.id)}>
+                                  {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                                </Button>
+                              </div>
+                            </div>
+
+                            {/* Qualitative feedback preview (always visible if present) */}
+                            {iv.qualitative_feedback && !isExpanded && (
+                              <p className="text-xs text-muted-foreground mt-1.5 italic line-clamp-1">
+                                &ldquo;{iv.qualitative_feedback}&rdquo;
+                              </p>
+                            )}
+
+                            {/* Expanded details */}
+                            {isExpanded && (
+                              <div className="mt-3 pt-3 border-t border-border space-y-2 text-xs">
+                                {iv.notice_period_check && <div><span className="text-muted-foreground">Notice Period:</span> {iv.notice_period_check}</div>}
+                                {iv.salary_range_check && <div><span className="text-muted-foreground">Salary Range:</span> {iv.salary_range_check}</div>}
+                                {iv.job_offer_in_hand && <div><span className="text-muted-foreground">Offer in Hand:</span> {iv.job_offer_in_hand}</div>}
+                                {iv.doj_if_offer && <div><span className="text-muted-foreground">DOJ if offer:</span> {iv.doj_if_offer}</div>}
+                                {iv.reason_for_change && <div><span className="text-muted-foreground">Reason for Change:</span> {iv.reason_for_change}</div>}
+                                {iv.qualitative_feedback && <div><span className="text-muted-foreground">Feedback:</span> <span className="whitespace-pre-line">{iv.qualitative_feedback}</span></div>}
+                                {iv.jr_qualification_notes && <div><span className="text-muted-foreground">JR Qualifications:</span> <span className="whitespace-pre-line">{iv.jr_qualification_notes}</span></div>}
+                                {iv.recording_url && (
+                                  <div>
+                                    <span className="text-muted-foreground">Recording:</span>{" "}
+                                    <a href={iv.recording_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                      {iv.recording_url}
+                                    </a>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Delete confirm */}
+                            {deleteConfirmId === iv.id && (
+                              <div className="mt-2 pt-2 border-t border-border flex items-center gap-2">
+                                <span className="text-xs text-destructive">Delete this interview?</span>
+                                <Button variant="destructive" size="sm" className="h-6 text-xs" onClick={() => handleDeleteInterview(iv.id)}>
+                                  Confirm
+                                </Button>
+                                <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setDeleteConfirmId(null)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            )}
+                          </SectionCard>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {/* Technologies */}
                   <SectionHeader>Technologies ({technologies.length})</SectionHeader>
@@ -478,6 +716,152 @@ export function CandidateDetail({
           </Tabs>
         </div>
       </div>
+
+      {/* ─── Interview Add/Edit Dialog ─── */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingInterview ? "Edit Interview" : "Add Interview"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {/* Type + JR */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Type</label>
+                <Select value={formData.interview_type} onValueChange={(v) => updateForm("interview_type", v)}>
+                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {(Object.entries(INTERVIEW_TYPE_LABELS) as [InterviewType, string][]).map(([k, v]) => (
+                      <SelectItem key={k} value={k}>{v}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">JR (optional)</label>
+                <Select value={formData.job_requisition_id || "__none__"} onValueChange={(v) => updateForm("job_requisition_id", v === "__none__" ? null : v)}>
+                  <SelectTrigger className="h-9"><SelectValue placeholder="None" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None</SelectItem>
+                    {lookups.jobRequisitions.map((j) => (
+                      <SelectItem key={j.value} value={j.value}>{j.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Date + Interviewer */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Date</label>
+                <Input type="date" className="h-9" value={formData.interview_date || ""} onChange={(e) => updateForm("interview_date", e.target.value)} />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Interviewer</label>
+                <Select value={formData.interviewer_id || "__custom__"} onValueChange={(v) => {
+                  if (v === "__custom__") {
+                    updateForm("interviewer_id", null);
+                  } else {
+                    updateForm("interviewer_id", v);
+                    updateForm("interviewer_name", lookups.teamMembers.find((t) => t.value === v)?.label || null);
+                  }
+                }}>
+                  <SelectTrigger className="h-9"><SelectValue placeholder="Select..." /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__custom__">Type name below</SelectItem>
+                    {lookups.teamMembers.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {!formData.interviewer_id && (
+                  <Input className="h-9 mt-1" placeholder="External interviewer name" value={formData.interviewer_name || ""} onChange={(e) => updateForm("interviewer_name", e.target.value)} />
+                )}
+              </div>
+            </div>
+
+            {/* Scores */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Scores (1–5)</label>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <span className="text-[10px] text-muted-foreground">Attitude</span>
+                  <Input type="number" min={1} max={5} className="h-9" value={formData.attitude_score ?? ""} onChange={(e) => updateForm("attitude_score", e.target.value ? Number(e.target.value) : null)} />
+                </div>
+                <div>
+                  <span className="text-[10px] text-muted-foreground">Comms</span>
+                  <Input type="number" min={1} max={5} className="h-9" value={formData.comms_score ?? ""} onChange={(e) => updateForm("comms_score", e.target.value ? Number(e.target.value) : null)} />
+                </div>
+                <div>
+                  <span className="text-[10px] text-muted-foreground">Technical</span>
+                  <Input type="number" min={1} max={5} className="h-9" value={formData.technical_score ?? ""} onChange={(e) => updateForm("technical_score", e.target.value ? Number(e.target.value) : null)} />
+                </div>
+              </div>
+            </div>
+
+            {/* Checks */}
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Notice Period</label>
+                <Input className="h-9" placeholder="Yes/No + notes" value={formData.notice_period_check || ""} onChange={(e) => updateForm("notice_period_check", e.target.value)} />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Salary Range</label>
+                <Input className="h-9" placeholder="Yes/No" value={formData.salary_range_check || ""} onChange={(e) => updateForm("salary_range_check", e.target.value)} />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Offer in Hand</label>
+                <Input className="h-9" placeholder="Yes/No" value={formData.job_offer_in_hand || ""} onChange={(e) => updateForm("job_offer_in_hand", e.target.value)} />
+              </div>
+            </div>
+
+            {/* DOJ + Reason */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">DOJ (if offer)</label>
+                <Input className="h-9" value={formData.doj_if_offer || ""} onChange={(e) => updateForm("doj_if_offer", e.target.value)} />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Reason for Change</label>
+                <Input className="h-9" value={formData.reason_for_change || ""} onChange={(e) => updateForm("reason_for_change", e.target.value)} />
+              </div>
+            </div>
+
+            {/* Feedback */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Qualitative Feedback</label>
+              <textarea
+                className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm min-h-[60px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value={formData.qualitative_feedback || ""}
+                onChange={(e) => updateForm("qualitative_feedback", e.target.value)}
+              />
+            </div>
+
+            {/* JR Qualification Notes */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">JR Qualification Notes</label>
+              <textarea
+                className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm min-h-[60px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value={formData.jr_qualification_notes || ""}
+                onChange={(e) => updateForm("jr_qualification_notes", e.target.value)}
+              />
+            </div>
+
+            {/* Recording URL */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Recording URL</label>
+              <Input className="h-9" type="url" placeholder="https://..." value={formData.recording_url || ""} onChange={(e) => updateForm("recording_url", e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveInterview} disabled={saving}>
+              {saving ? "Saving..." : editingInterview ? "Update" : "Add Interview"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
