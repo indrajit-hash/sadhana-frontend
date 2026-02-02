@@ -1,18 +1,24 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { JRDetail } from "./jr-detail";
+import type { JRLookupData } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 async function getJR(id: string) {
   const supabase = await createClient();
-  const { data: jr, error } = await supabase
-    .from("job_requisitions")
-    .select("*")
-    .eq("id", id)
-    .single();
 
-  if (error || !jr) return null;
+  // Fetch JR + lookup tables in parallel
+  const [jrRes, statusesRes, clientsRes, eucRes, teamRes] = await Promise.all([
+    supabase.from("job_requisitions").select("*").eq("id", id).single(),
+    supabase.from("demand_status_definitions").select("id, status_name").order("sort_order"),
+    supabase.from("clients").select("id, name").order("name"),
+    supabase.from("end_user_clients").select("id, name").order("name"),
+    supabase.from("team_members").select("id, full_name").order("full_name"),
+  ]);
+
+  if (jrRes.error || !jrRes.data) return null;
+  const jr = jrRes.data;
 
   // Get candidates tagged to this JR (via suitable_for_jr text match)
   const jrNumber = jr.jr_number;
@@ -28,7 +34,14 @@ async function getJR(id: string) {
     taggedCandidates = data || [];
   }
 
-  return { jr, taggedCandidates };
+  const lookups: JRLookupData = {
+    statuses: (statusesRes.data ?? []).map((s) => ({ value: s.id, label: s.status_name })),
+    clients: (clientsRes.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+    endUserClients: (eucRes.data ?? []).map((e) => ({ value: e.id, label: e.name })),
+    teamMembers: (teamRes.data ?? []).map((t) => ({ value: t.id, label: t.full_name })),
+  };
+
+  return { jr, taggedCandidates, lookups };
 }
 
 export default async function JRDetailPage({
@@ -41,6 +54,10 @@ export default async function JRDetailPage({
   if (!result) notFound();
 
   return (
-    <JRDetail jr={result.jr} taggedCandidates={result.taggedCandidates} />
+    <JRDetail
+      jr={result.jr}
+      taggedCandidates={result.taggedCandidates}
+      lookups={result.lookups}
+    />
   );
 }

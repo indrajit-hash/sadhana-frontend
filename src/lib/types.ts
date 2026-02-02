@@ -33,8 +33,14 @@ export const CANDIDATE_COLUMNS =
 
 export interface JobRequisition {
   id: string;
+  organization_id: string;
   jr_number: string | null;
   position_name_text: string | null;
+  status_id: string | null;
+  client_id: string | null;
+  end_user_client_id: string | null;
+  position_name_id: string | null;
+  jr_lead_id: string | null;
   min_years_exp: number | null;
   comp_range: string | null;
   num_open_positions: number | null;
@@ -42,20 +48,56 @@ export interface JobRequisition {
   preferred_countries: string | null;
   priority: number | null;
   engagement_type: string | null;
+  nature_of_work: string | null;
   mandatory_technologies: string | null;
   optional_technologies: string | null;
+  mandatory_skills: string | null;
   jd_details: string | null;
+  search_strategy: string | null;
   hiring_industry_type: string | null;
+  jr_journal: string | null;
+  // Concentrix-specific fields
+  cnx_requisition_id: string | null;
+  cnx_comp_grade: string | null;
+  cnx_job_function: string | null;
+  cnx_process: string | null;
+  cnx_vertical: string | null;
+  cnx_entity: string | null;
+  cnx_workday_link: string | null;
+  cnx_amcat_link: string | null;
+  // Financial
+  revenue_impact: number | null;
+  est_revenue_per_candidate: number | null;
+  est_total_revenue: number | null;
+  // Posting status
   naukri_post_status: string | null;
+  naukri_post_link: string | null;
   linkedin_post_status: string | null;
-  target_closure_date: string | null;
+  linkedin_post_link: string | null;
+  foundit_post_status: string | null;
+  foundit_post_link: string | null;
   share_with_partners: boolean | null;
   published_on_website: boolean | null;
+  // Dates
+  target_closure_date: string | null;
+  actual_closure_date: string | null;
   created_at: string | null;
   updated_at: string | null;
-  // Joined fields
+  // Joined fields (from list queries with joins)
   client_name?: string | null;
   status_label?: string | null;
+}
+
+export interface LookupOption {
+  value: string;
+  label: string;
+}
+
+export interface JRLookupData {
+  statuses: LookupOption[];
+  clients: LookupOption[];
+  endUserClients: LookupOption[];
+  teamMembers: LookupOption[];
 }
 
 export const JR_COLUMNS =

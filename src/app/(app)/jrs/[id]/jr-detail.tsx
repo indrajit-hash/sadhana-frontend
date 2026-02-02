@@ -4,14 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  MapPin,
-  Clock,
   Users,
   Target,
-  Calendar,
-  Briefcase,
-  FileText,
-  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,11 +19,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { InlineEdit } from "@/components/ui/inline-edit";
 import { getStageForStatus, getStageName } from "@/lib/types";
-import type { PipelineStage } from "@/lib/types";
+import type { JobRequisition, JRLookupData, PipelineStage } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 
 const supabase = createClient();
 
@@ -43,65 +37,53 @@ const STAGE_COLORS: Record<PipelineStage, string> = {
   rejected: "bg-red-500/15 text-red-400 border-red-500/20",
 };
 
-function InfoItem({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: string | number | null | undefined;
-}) {
-  if (!value && value !== 0) return null;
+function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2.5 py-1.5">
-      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      <div>
-        <p className="text-[11px] text-muted-foreground">{label}</p>
-        <p className="text-sm">{value}</p>
-      </div>
+    <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2 mt-1">
+      {children}
+    </h3>
+  );
+}
+
+function SectionCard({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`rounded-lg border border-border bg-card p-4 ${className ?? ""}`}>
+      {children}
     </div>
   );
 }
 
 export function JRDetail({
-  jr,
+  jr: initialJr,
   taggedCandidates,
+  lookups,
 }: {
-  jr: any;
+  jr: JobRequisition;
   taggedCandidates: any[];
+  lookups: JRLookupData;
 }) {
-  const mandatoryTechs = jr.mandatory_technologies
-    ? jr.mandatory_technologies
-        .split(",")
-        .map((s: string) => s.trim())
-        .filter(Boolean)
-    : [];
-  const optionalTechs = jr.optional_technologies
-    ? jr.optional_technologies
-        .split(",")
-        .map((s: string) => s.trim())
-        .filter(Boolean)
-    : [];
+  const [jr, setJr] = useState<JobRequisition>(initialJr);
 
-  const [publishedOnWebsite, setPublishedOnWebsite] = useState(jr.published_on_website ?? false);
-  const [publishLoading, setPublishLoading] = useState(false);
-
-  const handlePublishToggle = async () => {
-    setPublishLoading(true);
-    const newValue = !publishedOnWebsite;
+  const handleFieldSave = async (
+    fieldName: string,
+    value: string | number | boolean | null
+  ): Promise<boolean> => {
+    const prev = jr[fieldName as keyof JobRequisition];
+    setJr((cur) => ({ ...cur, [fieldName]: value }));
     const { error } = await supabase
       .from("job_requisitions")
-      .update({ published_on_website: newValue })
+      .update({ [fieldName]: value })
       .eq("id", jr.id);
     if (error) {
-      toast.error("Failed to update publish status");
-    } else {
-      setPublishedOnWebsite(newValue);
-      toast.success(newValue ? "Published to airful.work" : "Removed from airful.work");
+      setJr((cur) => ({ ...cur, [fieldName]: prev }));
+      toast.error("Failed to update");
+      return false;
     }
-    setPublishLoading(false);
+    toast.success("Updated");
+    return true;
   };
+
+  const isCnx = jr.jr_number?.toUpperCase().includes("CNX") ?? false;
 
   return (
     <div className="flex h-full flex-col">
@@ -125,7 +107,7 @@ export function JRDetail({
             </h1>
           </div>
         </div>
-        {jr.priority && jr.priority <= 2 && (
+        {jr.priority != null && jr.priority <= 2 && (
           <Badge
             variant="outline"
             className="bg-red-500/10 text-red-400 border-red-500/20"
@@ -155,175 +137,390 @@ export function JRDetail({
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="details" className="mt-6">
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {/* Left — Requirements */}
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-                      Requirements
-                    </h3>
-                    <div className="rounded-lg border border-border bg-card p-4 space-y-0.5">
-                      <InfoItem
-                        icon={Clock}
-                        label="Min Experience"
-                        value={
-                          jr.min_years_exp
-                            ? `${jr.min_years_exp}+ years`
-                            : null
-                        }
-                      />
-                      <InfoItem
-                        icon={Briefcase}
-                        label="Compensation"
-                        value={jr.comp_range}
-                      />
-                      <InfoItem
-                        icon={Users}
-                        label="Open Positions"
-                        value={jr.num_open_positions}
-                      />
-                      <InfoItem
-                        icon={MapPin}
-                        label="Preferred Cities"
-                        value={jr.preferred_cities}
-                      />
-                      <InfoItem
-                        icon={MapPin}
-                        label="Preferred Countries"
-                        value={jr.preferred_countries}
-                      />
-                      <InfoItem
-                        icon={Briefcase}
-                        label="Engagement Type"
-                        value={jr.engagement_type}
-                      />
-                      <InfoItem
-                        icon={Briefcase}
-                        label="Industry"
-                        value={jr.hiring_industry_type}
-                      />
-                      <InfoItem
-                        icon={Calendar}
-                        label="Target Closure"
-                        value={jr.target_closure_date}
-                      />
-                    </div>
+            <TabsContent value="details" className="mt-6 space-y-6">
+              {/* ── Core Info ── */}
+              <div>
+                <SectionHeader>Core Info</SectionHeader>
+                <SectionCard>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
+                    <InlineEdit
+                      type="text"
+                      label="JR Number"
+                      fieldName="jr_number"
+                      value={jr.jr_number}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Position Name"
+                      fieldName="position_name_text"
+                      value={jr.position_name_text}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="select"
+                      label="Status"
+                      fieldName="status_id"
+                      value={jr.status_id}
+                      options={lookups.statuses}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="number"
+                      label="Priority"
+                      fieldName="priority"
+                      value={jr.priority}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Engagement Type"
+                      fieldName="engagement_type"
+                      value={jr.engagement_type}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Nature of Work"
+                      fieldName="nature_of_work"
+                      value={jr.nature_of_work}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Hiring Industry"
+                      fieldName="hiring_industry_type"
+                      value={jr.hiring_industry_type}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="select"
+                      label="Client"
+                      fieldName="client_id"
+                      value={jr.client_id}
+                      options={lookups.clients}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="select"
+                      label="End User Client"
+                      fieldName="end_user_client_id"
+                      value={jr.end_user_client_id}
+                      options={lookups.endUserClients}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="select"
+                      label="JR Lead"
+                      fieldName="jr_lead_id"
+                      value={jr.jr_lead_id}
+                      options={lookups.teamMembers}
+                      onSave={handleFieldSave}
+                    />
                   </div>
+                </SectionCard>
+              </div>
 
-                  {/* Posting status */}
-                  <div>
-                    <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-                      Posting Status
-                    </h3>
-                    <div className="rounded-lg border border-border bg-card p-4 space-y-2">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Naukri</span>
-                        <span>{jr.naukri_post_status || "Not posted"}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">LinkedIn</span>
-                        <span>
-                          {jr.linkedin_post_status || "Not posted"}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">
-                          Share with Partners
-                        </span>
-                        <span>{jr.share_with_partners ? "Yes" : "No"}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">
-                          Published on Website
-                        </span>
-                        <button
-                          onClick={handlePublishToggle}
-                          disabled={publishLoading}
-                          className={cn(
-                            "relative inline-flex h-5 w-9 items-center rounded-full transition-colors",
-                            publishedOnWebsite ? "bg-primary" : "bg-secondary"
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform",
-                              publishedOnWebsite
-                                ? "translate-x-[18px]"
-                                : "translate-x-[3px]"
-                            )}
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+              {/* ── Requirements + Technologies side by side ── */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Requirements */}
+                <div>
+                  <SectionHeader>Requirements</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit
+                      type="number"
+                      label="Min Experience (years)"
+                      fieldName="min_years_exp"
+                      value={jr.min_years_exp}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Compensation Range"
+                      fieldName="comp_range"
+                      value={jr.comp_range}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="number"
+                      label="Open Positions"
+                      fieldName="num_open_positions"
+                      value={jr.num_open_positions}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Preferred Cities"
+                      fieldName="preferred_cities"
+                      value={jr.preferred_cities}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Preferred Countries"
+                      fieldName="preferred_countries"
+                      value={jr.preferred_countries}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="date"
+                      label="Target Closure Date"
+                      fieldName="target_closure_date"
+                      value={jr.target_closure_date}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="date"
+                      label="Actual Closure Date"
+                      fieldName="actual_closure_date"
+                      value={jr.actual_closure_date}
+                      onSave={handleFieldSave}
+                    />
+                  </SectionCard>
                 </div>
 
-                {/* Right — Technologies + JD */}
-                <div className="space-y-6">
-                  {mandatoryTechs.length > 0 && (
-                    <div>
-                      <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-                        Mandatory Technologies
-                      </h3>
-                      <div className="flex flex-wrap gap-1.5">
-                        {mandatoryTechs.map((t: string) => (
-                          <Badge key={t} variant="secondary" className="text-xs">
-                            {t}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {optionalTechs.length > 0 && (
-                    <div>
-                      <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-                        Optional Technologies
-                      </h3>
-                      <div className="flex flex-wrap gap-1.5">
-                        {optionalTechs.map((t: string) => (
-                          <Badge
-                            key={t}
-                            variant="outline"
-                            className="text-xs"
-                          >
-                            {t}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {jr.jd_details && (
-                    <div>
-                      <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-                        Job Description
-                      </h3>
-                      <div className="rounded-lg border border-border bg-card p-4">
-                        <p className="text-sm text-foreground/80 whitespace-pre-wrap">
-                          {jr.jd_details}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {jr.search_strategy && (
-                    <div>
-                      <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-                        Search Strategy
-                      </h3>
-                      <div className="rounded-lg border border-border bg-card p-4">
-                        <p className="text-sm text-foreground/80 whitespace-pre-wrap">
-                          {jr.search_strategy}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                {/* Technologies */}
+                <div>
+                  <SectionHeader>Technologies &amp; Skills</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit
+                      type="text"
+                      label="Mandatory Technologies"
+                      fieldName="mandatory_technologies"
+                      value={jr.mandatory_technologies}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Optional Technologies"
+                      fieldName="optional_technologies"
+                      value={jr.optional_technologies}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="textarea"
+                      label="Mandatory Skills"
+                      fieldName="mandatory_skills"
+                      value={jr.mandatory_skills}
+                      onSave={handleFieldSave}
+                    />
+                  </SectionCard>
                 </div>
+              </div>
+
+              {/* ── Financial + Posting Status side by side ── */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Financial */}
+                <div>
+                  <SectionHeader>Financial</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit
+                      type="number"
+                      label="Revenue Impact"
+                      fieldName="revenue_impact"
+                      value={jr.revenue_impact}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="number"
+                      label="Est. Revenue per Candidate"
+                      fieldName="est_revenue_per_candidate"
+                      value={jr.est_revenue_per_candidate}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="number"
+                      label="Est. Total Revenue"
+                      fieldName="est_total_revenue"
+                      value={jr.est_total_revenue}
+                      onSave={handleFieldSave}
+                    />
+                  </SectionCard>
+                </div>
+
+                {/* Posting Status */}
+                <div>
+                  <SectionHeader>Posting Status</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit
+                      type="text"
+                      label="Naukri Status"
+                      fieldName="naukri_post_status"
+                      value={jr.naukri_post_status}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="url"
+                      label="Naukri Link"
+                      fieldName="naukri_post_link"
+                      value={jr.naukri_post_link}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="LinkedIn Status"
+                      fieldName="linkedin_post_status"
+                      value={jr.linkedin_post_status}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="url"
+                      label="LinkedIn Link"
+                      fieldName="linkedin_post_link"
+                      value={jr.linkedin_post_link}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="text"
+                      label="Foundit Status"
+                      fieldName="foundit_post_status"
+                      value={jr.foundit_post_status}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="url"
+                      label="Foundit Link"
+                      fieldName="foundit_post_link"
+                      value={jr.foundit_post_link}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="boolean"
+                      label="Share with Partners"
+                      fieldName="share_with_partners"
+                      value={jr.share_with_partners}
+                      onSave={handleFieldSave}
+                    />
+                    <InlineEdit
+                      type="boolean"
+                      label="Published on Website"
+                      fieldName="published_on_website"
+                      value={jr.published_on_website}
+                      onSave={handleFieldSave}
+                    />
+                  </SectionCard>
+                </div>
+              </div>
+
+              {/* ── Concentrix (conditional) ── */}
+              {isCnx && (
+                <div>
+                  <SectionHeader>Concentrix</SectionHeader>
+                  <SectionCard>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
+                      <InlineEdit
+                        type="text"
+                        label="CNX Requisition ID"
+                        fieldName="cnx_requisition_id"
+                        value={jr.cnx_requisition_id}
+                        onSave={handleFieldSave}
+                      />
+                      <InlineEdit
+                        type="text"
+                        label="Comp Grade"
+                        fieldName="cnx_comp_grade"
+                        value={jr.cnx_comp_grade}
+                        onSave={handleFieldSave}
+                      />
+                      <InlineEdit
+                        type="text"
+                        label="Job Function"
+                        fieldName="cnx_job_function"
+                        value={jr.cnx_job_function}
+                        onSave={handleFieldSave}
+                      />
+                      <InlineEdit
+                        type="text"
+                        label="Process"
+                        fieldName="cnx_process"
+                        value={jr.cnx_process}
+                        onSave={handleFieldSave}
+                      />
+                      <InlineEdit
+                        type="text"
+                        label="Vertical"
+                        fieldName="cnx_vertical"
+                        value={jr.cnx_vertical}
+                        onSave={handleFieldSave}
+                      />
+                      <InlineEdit
+                        type="text"
+                        label="Entity"
+                        fieldName="cnx_entity"
+                        value={jr.cnx_entity}
+                        onSave={handleFieldSave}
+                      />
+                      <InlineEdit
+                        type="url"
+                        label="Workday Link"
+                        fieldName="cnx_workday_link"
+                        value={jr.cnx_workday_link}
+                        onSave={handleFieldSave}
+                      />
+                      <InlineEdit
+                        type="url"
+                        label="AMCAT Link"
+                        fieldName="cnx_amcat_link"
+                        value={jr.cnx_amcat_link}
+                        onSave={handleFieldSave}
+                      />
+                    </div>
+                  </SectionCard>
+                </div>
+              )}
+
+              {/* ── Full-width text sections at bottom ── */}
+              <div>
+                <SectionHeader>Job Description</SectionHeader>
+                <SectionCard>
+                  <InlineEdit
+                    type="textarea"
+                    label="JD Details"
+                    fieldName="jd_details"
+                    value={jr.jd_details}
+                    onSave={handleFieldSave}
+                  />
+                </SectionCard>
+              </div>
+
+              <div>
+                <SectionHeader>Search Strategy</SectionHeader>
+                <SectionCard>
+                  <InlineEdit
+                    type="textarea"
+                    label="Search Strategy"
+                    fieldName="search_strategy"
+                    value={jr.search_strategy}
+                    onSave={handleFieldSave}
+                  />
+                </SectionCard>
+              </div>
+
+              <div>
+                <SectionHeader>Internal Notes</SectionHeader>
+                <SectionCard>
+                  <InlineEdit
+                    type="textarea"
+                    label="JR Journal"
+                    fieldName="jr_journal"
+                    value={jr.jr_journal}
+                    onSave={handleFieldSave}
+                  />
+                </SectionCard>
+              </div>
+
+              {/* ── Metadata (read-only) ── */}
+              <div className="flex gap-6 text-xs text-muted-foreground pt-2">
+                <span>
+                  Created: {jr.created_at ? new Date(jr.created_at).toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" }) : "Unknown"}
+                </span>
+                <span>
+                  Updated: {jr.updated_at ? new Date(jr.updated_at).toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" }) : "Unknown"}
+                </span>
               </div>
             </TabsContent>
 
+            {/* ── Candidates Tab (unchanged) ── */}
             <TabsContent value="candidates" className="mt-6">
               {taggedCandidates.length > 0 ? (
                 <Table>
