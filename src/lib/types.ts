@@ -1,31 +1,100 @@
 export interface Candidate {
   id: string;
+  organization_id: string;
+  // Personal Info
   full_name: string | null;
   first_name: string | null;
   email: string | null;
   phone: string | null;
-  city_of_residence: string | null;
+  dob: string | null;
+  pan_number: string | null;
   country_of_residence: string | null;
+  city_of_residence: string | null;
+  ready_to_relocate: boolean | null;
+  preferred_cities: string | null;
+  work_permit_usa: boolean | null;
+  // Professional
   years_experience: number | null;
   current_ctc_lpa: number | null;
   expected_ctc_lpa: number | null;
+  current_ctc_usd: number | null;
+  hourly_rate_usd: number | null;
   notice_period_days: number | null;
+  shift_timings: string | null;
+  highest_qualification: string | null;
+  educational_qualification: string | null;
+  career_gap_check: string | null;
+  career_gap_reason: string | null;
+  service_product_exp_check: string | null;
+  // Experience & Skills
+  previous_work_exp: string | null;
   tech_stack: string | null;
-  general_status: string | null;
   resume_url: string | null;
-  resume_text: string | null;
   linkedin_url: string | null;
   github_id: string | null;
+  work_samples_url: string | null;
+  primary_os: string | null;
+  languages_known: string | null;
+  about_self: string | null;
+  motivation_to_change: string | null;
+  // Interview & Assessment
+  general_interview_score: string | null;
+  jr_specific_interview_score: string | null;
+  interview_recording_url: string | null;
+  culture_screen_recording: string | null;
+  // Pipeline & Sourcing
+  general_status: string | null;
+  gt_status: string | null;
+  source_id: string | null;
   source_name: string | null;
+  sourcer_id: string | null;
+  sourcing_credit: string | null;
+  poc_credit: string | null;
   suitable_for_jr: string | null;
   suitable_for_client: string | null;
-  highest_qualification: string | null;
-  previous_work_exp: string | null;
-  about_self: string | null;
-  languages_known: string | null;
-  motivation_to_change: string | null;
+  end_user_client: string | null;
+  client_poc: string | null;
+  position_name: string | null;
+  interviewers: string | null;
+  jr_status: string | null;
+  next_action_on: string | null;
+  // Concentrix-specific
+  cnx_comp_grade: string | null;
+  cnx_requisition_id: string | null;
+  cnx_recruiter: string | null;
+  cnx_pseudo_client: string | null;
+  cnx_job_function: string | null;
+  cnx_form_screenshots: string | null;
+  cnx_workday_link: string | null;
+  cnx_amcat_screenshot: string | null;
+  cnx_sourcing_status: string | null;
+  // Notes & Updates
+  af_realtime_updates: string | null;
+  client_realtime_feedback: string | null;
+  gt_comments: string | null;
+  cogent_realtime_updates: string | null;
+  sourcer_notes: string | null;
+  airful_notes: string | null;
+  skyline_screening_notes: string | null;
+  comments: string | null;
+  // Financial & Closure
+  date_of_joining: string | null;
+  final_joining_ctc: number | null;
+  closure_date: string | null;
+  revenue_per_candidate: number | null;
+  est_revenue_per_candidate: number | null;
+  est_total_revenue: number | null;
+  // Links
+  offer_letter_url: string | null;
+  whatsapp_link: string | null;
+  // Metadata
+  created_by_name: string | null;
+  modified_by_name: string | null;
   created_at: string | null;
   updated_at: string | null;
+  source_created_at: string | null;
+  source_modified_at: string | null;
+  resume_text: string | null;
 }
 
 export const CANDIDATE_COLUMNS =
@@ -97,6 +166,10 @@ export interface JRLookupData {
   statuses: LookupOption[];
   clients: LookupOption[];
   endUserClients: LookupOption[];
+  teamMembers: LookupOption[];
+}
+
+export interface CandidateLookupData {
   teamMembers: LookupOption[];
 }
 

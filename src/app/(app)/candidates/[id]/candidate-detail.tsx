@@ -1,30 +1,27 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   Mail,
   Phone,
   MapPin,
-  Clock,
   ExternalLink,
-  Briefcase,
-  GraduationCap,
-  Globe,
   FileText,
   Download,
-  Linkedin,
-  Github,
-  IndianRupee,
-  Calendar,
-  Edit,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { InlineEdit } from "@/components/ui/inline-edit";
 import { getStageForStatus, getStageName } from "@/lib/types";
-import type { PipelineStage } from "@/lib/types";
+import type { Candidate, CandidateLookupData, PipelineStage } from "@/lib/types";
+import { createClient } from "@/lib/supabase/client";
+import { toast } from "sonner";
+
+const supabase = createClient();
 
 const STAGE_COLORS: Record<PipelineStage, string> = {
   new: "bg-blue-500/15 text-blue-400 border-blue-500/20",
@@ -41,37 +38,18 @@ interface Tech {
   category: string | null;
 }
 
-function InfoRow({
-  icon: Icon,
-  label,
-  value,
-  href,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: string | null | undefined;
-  href?: string;
-}) {
-  if (!value) return null;
+function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 py-2">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        {href ? (
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm text-primary hover:underline flex items-center gap-1"
-          >
-            {value}
-            <ExternalLink className="h-3 w-3" />
-          </a>
-        ) : (
-          <p className="text-sm text-foreground">{value}</p>
-        )}
-      </div>
+    <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2 mt-1">
+      {children}
+    </h3>
+  );
+}
+
+function SectionCard({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`rounded-lg border border-border bg-card p-4 ${className ?? ""}`}>
+      {children}
     </div>
   );
 }
@@ -82,14 +60,23 @@ function isValidUrl(s: string | null | undefined): boolean {
 }
 
 export function CandidateDetail({
-  candidate: c,
+  candidate: initialCandidate,
   technologies,
+  lookups,
 }: {
-  candidate: any;
+  candidate: Candidate;
   technologies: Tech[];
+  lookups: CandidateLookupData;
 }) {
+  const [c, setC] = useState<Candidate>(initialCandidate);
+
   const stage = getStageForStatus(c.general_status);
   const name = c.full_name || c.first_name || c.email || "Unknown";
+
+  const isCnx = c.suitable_for_jr?.toUpperCase().includes("CNX") ?? false;
+  const showItField =
+    (c.tech_stack != null && c.tech_stack.trim().length > 0) ||
+    (c.service_product_exp_check != null && c.service_product_exp_check.trim().length > 0);
 
   // Group technologies by category
   const techByCategory = technologies.reduce(
@@ -101,6 +88,25 @@ export function CandidateDetail({
     },
     {}
   );
+
+  const handleFieldSave = async (
+    fieldName: string,
+    value: string | number | boolean | null
+  ): Promise<boolean> => {
+    const prev = c[fieldName as keyof Candidate];
+    setC((cur) => ({ ...cur, [fieldName]: value }));
+    const { error } = await supabase
+      .from("candidates")
+      .update({ [fieldName]: value })
+      .eq("id", c.id);
+    if (error) {
+      setC((cur) => ({ ...cur, [fieldName]: prev }));
+      toast.error("Failed to update");
+      return false;
+    }
+    toast.success("Updated");
+    return true;
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -116,17 +122,14 @@ export function CandidateDetail({
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-semibold truncate">{name}</h1>
         </div>
-        <Badge
-          variant="outline"
-          className={`${STAGE_COLORS[stage]}`}
-        >
+        <Badge variant="outline" className={`${STAGE_COLORS[stage]}`}>
           {c.general_status || getStageName(stage)}
         </Badge>
       </div>
 
       {/* Content */}
       <div className="flex-1 overflow-auto">
-        <div className="mx-auto max-w-4xl px-6 py-6">
+        <div className="mx-auto max-w-5xl px-6 py-6">
           {/* Profile header */}
           <div className="flex items-start gap-5 mb-6">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-lg font-bold text-primary">
@@ -198,132 +201,94 @@ export function CandidateDetail({
               </TabsTrigger>
             </TabsList>
 
+            {/* ─── Overview Tab ─── */}
             <TabsContent value="overview" className="mt-6">
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {/* Left column — Info */}
-                <div className="space-y-1">
-                  <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-                    Details
-                  </h3>
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-0.5">
-                    <InfoRow
-                      icon={Clock}
-                      label="Experience"
-                      value={
-                        c.years_experience
-                          ? `${c.years_experience} years`
-                          : null
-                      }
-                    />
-                    <InfoRow
-                      icon={IndianRupee}
-                      label="Current CTC"
-                      value={
-                        c.current_ctc_lpa
-                          ? `${c.current_ctc_lpa} LPA`
-                          : null
-                      }
-                    />
-                    <InfoRow
-                      icon={IndianRupee}
-                      label="Expected CTC"
-                      value={
-                        c.expected_ctc_lpa
-                          ? `${c.expected_ctc_lpa} LPA`
-                          : null
-                      }
-                    />
-                    <InfoRow
-                      icon={Calendar}
-                      label="Notice Period"
-                      value={
-                        c.notice_period_days
-                          ? `${c.notice_period_days} days`
-                          : null
-                      }
-                    />
-                    <InfoRow
-                      icon={GraduationCap}
-                      label="Education"
-                      value={c.highest_qualification}
-                    />
-                    <InfoRow
-                      icon={Globe}
-                      label="Languages"
-                      value={c.languages_known}
-                    />
-                    <InfoRow
-                      icon={Briefcase}
-                      label="Source"
-                      value={c.source_name}
-                    />
-                    <InfoRow
-                      icon={Briefcase}
-                      label="Suitable for JR"
-                      value={c.suitable_for_jr}
-                    />
-                    <InfoRow
-                      icon={Briefcase}
-                      label="Suitable for Client"
-                      value={c.suitable_for_client}
-                    />
-                  </div>
+                {/* Left column */}
+                <div className="space-y-4">
+                  {/* Personal Info */}
+                  <SectionHeader>Personal Info</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit type="text" label="Full Name" fieldName="full_name" value={c.full_name} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="First Name" fieldName="first_name" value={c.first_name} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Email" fieldName="email" value={c.email} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Phone" fieldName="phone" value={c.phone} onSave={handleFieldSave} />
+                    <InlineEdit type="date" label="Date of Birth" fieldName="dob" value={c.dob} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="City" fieldName="city_of_residence" value={c.city_of_residence} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Country" fieldName="country_of_residence" value={c.country_of_residence} onSave={handleFieldSave} />
+                    <InlineEdit type="boolean" label="Ready to Relocate" fieldName="ready_to_relocate" value={c.ready_to_relocate} onSave={handleFieldSave} />
+                    <InlineEdit type="boolean" label="US Work Permit" fieldName="work_permit_usa" value={c.work_permit_usa} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Highest Qualification" fieldName="highest_qualification" value={c.highest_qualification} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Education Details" fieldName="educational_qualification" value={c.educational_qualification} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Languages" fieldName="languages_known" value={c.languages_known} onSave={handleFieldSave} />
+                  </SectionCard>
 
-                  {/* Links */}
-                  <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3 mt-6">
-                    Links
-                  </h3>
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-0.5">
-                    <InfoRow
-                      icon={Linkedin}
-                      label="LinkedIn"
-                      value={c.linkedin_url ? "Profile" : null}
-                      href={c.linkedin_url}
-                    />
-                    <InfoRow
-                      icon={Github}
-                      label="GitHub"
-                      value={c.github_id ? c.github_id : null}
-                      href={
-                        c.github_id
-                          ? `https://github.com/${c.github_id}`
-                          : undefined
-                      }
-                    />
-                    <InfoRow
-                      icon={FileText}
-                      label="Resume"
-                      value={
-                        isValidUrl(c.resume_url)
-                          ? "Download"
-                          : c.resume_url
-                            ? c.resume_url
-                            : null
-                      }
-                      href={isValidUrl(c.resume_url) ? c.resume_url : undefined}
-                    />
-                  </div>
+                  {/* Professional */}
+                  <SectionHeader>Professional</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit type="number" label="Years Experience" fieldName="years_experience" value={c.years_experience} onSave={handleFieldSave} />
+                    <InlineEdit type="number" label="Current CTC (LPA)" fieldName="current_ctc_lpa" value={c.current_ctc_lpa} onSave={handleFieldSave} />
+                    <InlineEdit type="number" label="Expected CTC (LPA)" fieldName="expected_ctc_lpa" value={c.expected_ctc_lpa} onSave={handleFieldSave} />
+                    <InlineEdit type="number" label="Current CTC (USD)" fieldName="current_ctc_usd" value={c.current_ctc_usd} onSave={handleFieldSave} />
+                    <InlineEdit type="number" label="Hourly Rate (USD)" fieldName="hourly_rate_usd" value={c.hourly_rate_usd} onSave={handleFieldSave} />
+                    <InlineEdit type="number" label="Notice Period (days)" fieldName="notice_period_days" value={c.notice_period_days} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Shift Timings" fieldName="shift_timings" value={c.shift_timings} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Career Gap" fieldName="career_gap_check" value={c.career_gap_check} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="General Status" fieldName="general_status" value={c.general_status} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Source" fieldName="source_name" value={c.source_name} onSave={handleFieldSave} />
+                  </SectionCard>
+
+                  {/* Financial & Closure */}
+                  <SectionHeader>Financial &amp; Closure</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit type="date" label="Date of Joining" fieldName="date_of_joining" value={c.date_of_joining} onSave={handleFieldSave} />
+                    <InlineEdit type="number" label="Final Joining CTC (LPA)" fieldName="final_joining_ctc" value={c.final_joining_ctc} onSave={handleFieldSave} />
+                    <InlineEdit type="date" label="Closure Date" fieldName="closure_date" value={c.closure_date} onSave={handleFieldSave} />
+                    <InlineEdit type="number" label="Revenue per Candidate" fieldName="revenue_per_candidate" value={c.revenue_per_candidate} onSave={handleFieldSave} />
+                  </SectionCard>
+
+                  {/* About & Motivation */}
+                  <SectionHeader>About</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit type="textarea" label="About Self" fieldName="about_self" value={c.about_self} onSave={handleFieldSave} />
+                    <InlineEdit type="textarea" label="Motivation to Change" fieldName="motivation_to_change" value={c.motivation_to_change} onSave={handleFieldSave} />
+                  </SectionCard>
                 </div>
 
-                {/* Right column — Technologies */}
-                <div>
-                  <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-                    Technologies ({technologies.length})
-                  </h3>
+                {/* Right column */}
+                <div className="space-y-4">
+                  {/* Sourcing & Pipeline */}
+                  <SectionHeader>Sourcing &amp; Pipeline</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit type="text" label="Suitable for JR" fieldName="suitable_for_jr" value={c.suitable_for_jr} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Suitable for Client" fieldName="suitable_for_client" value={c.suitable_for_client} onSave={handleFieldSave} />
+                    <InlineEdit type="select" label="Sourcer" fieldName="sourcer_id" value={c.sourcer_id} options={lookups.teamMembers} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="Sourcing Credit" fieldName="sourcing_credit" value={c.sourcing_credit} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="End User Client" fieldName="end_user_client" value={c.end_user_client} onSave={handleFieldSave} readOnly />
+                    <InlineEdit type="text" label="Client POC" fieldName="client_poc" value={c.client_poc} onSave={handleFieldSave} readOnly />
+                    <InlineEdit type="text" label="Position Name" fieldName="position_name" value={c.position_name} onSave={handleFieldSave} readOnly />
+                    <InlineEdit type="text" label="JR Status" fieldName="jr_status" value={c.jr_status} onSave={handleFieldSave} readOnly />
+                  </SectionCard>
+
+                  {/* Interview & Assessment */}
+                  <SectionHeader>Interview &amp; Assessment</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit type="text" label="General Interview Score" fieldName="general_interview_score" value={c.general_interview_score} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="JR-Specific Interview Score" fieldName="jr_specific_interview_score" value={c.jr_specific_interview_score} onSave={handleFieldSave} />
+                    <InlineEdit type="url" label="Interview Recording" fieldName="interview_recording_url" value={c.interview_recording_url} onSave={handleFieldSave} />
+                    <InlineEdit type="url" label="Culture Screen Recording" fieldName="culture_screen_recording" value={c.culture_screen_recording} onSave={handleFieldSave} />
+                  </SectionCard>
+
+                  {/* Technologies */}
+                  <SectionHeader>Technologies ({technologies.length})</SectionHeader>
                   {Object.keys(techByCategory).length > 0 ? (
                     <div className="space-y-4">
                       {Object.entries(techByCategory).map(([cat, techs]) => (
                         <div key={cat}>
-                          <p className="text-xs text-muted-foreground mb-1.5">
-                            {cat}
-                          </p>
+                          <p className="text-xs text-muted-foreground mb-1.5">{cat}</p>
                           <div className="flex flex-wrap gap-1.5">
                             {techs.map((t) => (
-                              <Badge
-                                key={t}
-                                variant="secondary"
-                                className="text-xs"
-                              >
+                              <Badge key={t} variant="secondary" className="text-xs">
                                 {t}
                               </Badge>
                             ))}
@@ -339,108 +304,121 @@ export function CandidateDetail({
                         .filter((s: string) => s.length > 0 && s.length < 50)
                         .slice(0, 20)
                         .map((t: string) => (
-                          <Badge
-                            key={t}
-                            variant="secondary"
-                            className="text-xs"
-                          >
+                          <Badge key={t} variant="secondary" className="text-xs">
                             {t}
                           </Badge>
                         ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">
-                      No technologies listed
-                    </p>
+                    <p className="text-sm text-muted-foreground">No technologies listed</p>
                   )}
 
-                  {/* About */}
-                  {c.about_self && (
+                  {/* IT/Tech conditional field */}
+                  {showItField && (
                     <>
-                      <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3 mt-6">
-                        About
-                      </h3>
-                      <div className="rounded-lg border border-border bg-card p-4">
-                        <p className="text-sm text-foreground/80 whitespace-pre-wrap">
-                          {c.about_self}
-                        </p>
-                      </div>
+                      <SectionHeader>IT / Tech Assessment</SectionHeader>
+                      <SectionCard>
+                        <InlineEdit type="text" label="Service/Product Exp Check" fieldName="service_product_exp_check" value={c.service_product_exp_check} onSave={handleFieldSave} />
+                      </SectionCard>
                     </>
                   )}
 
-                  {/* Motivation */}
-                  {c.motivation_to_change && (
-                    <>
-                      <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3 mt-6">
-                        Motivation to Change
-                      </h3>
-                      <div className="rounded-lg border border-border bg-card p-4">
-                        <p className="text-sm text-foreground/80 whitespace-pre-wrap">
-                          {c.motivation_to_change}
-                        </p>
-                      </div>
-                    </>
-                  )}
+                  {/* Links */}
+                  <SectionHeader>Links</SectionHeader>
+                  <SectionCard>
+                    <InlineEdit type="url" label="LinkedIn" fieldName="linkedin_url" value={c.linkedin_url} onSave={handleFieldSave} />
+                    <InlineEdit type="text" label="GitHub ID" fieldName="github_id" value={c.github_id} onSave={handleFieldSave} />
+                    <InlineEdit type="url" label="Work Samples" fieldName="work_samples_url" value={c.work_samples_url} onSave={handleFieldSave} />
+                    <InlineEdit type="url" label="WhatsApp" fieldName="whatsapp_link" value={c.whatsapp_link} onSave={handleFieldSave} />
+                    <InlineEdit type="url" label="Offer Letter" fieldName="offer_letter_url" value={c.offer_letter_url} onSave={handleFieldSave} />
+                  </SectionCard>
                 </div>
               </div>
-            </TabsContent>
 
-            <TabsContent value="experience" className="mt-6">
-              {c.previous_work_exp ? (
-                <div className="rounded-lg border border-border bg-card p-4">
-                  <p className="text-sm text-foreground/80 whitespace-pre-wrap">
-                    {c.previous_work_exp}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground py-8 text-center">
-                  No work experience recorded
-                </p>
-              )}
-            </TabsContent>
-
-            <TabsContent value="notes" className="mt-6">
-              <div className="space-y-4">
-                {[
-                  { label: "Airful Notes", value: c.airful_notes },
-                  { label: "Sourcer Notes", value: c.sourcer_notes },
-                  { label: "Comments", value: c.comments },
-                  {
-                    label: "Client Feedback",
-                    value: c.client_realtime_feedback,
-                  },
-                  {
-                    label: "Realtime Updates",
-                    value: c.af_realtime_updates,
-                  },
-                ]
-                  .filter((n) => n.value)
-                  .map((note) => (
-                    <div key={note.label}>
-                      <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
-                        {note.label}
-                      </h4>
-                      <div className="rounded-lg border border-border bg-card p-4">
-                        <p className="text-sm text-foreground/80 whitespace-pre-wrap">
-                          {note.value}
-                        </p>
+              {/* CNX Section — conditional, full width */}
+              {isCnx && (
+                <div className="mt-6">
+                  <SectionHeader>Concentrix (CNX)</SectionHeader>
+                  <SectionCard>
+                    <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
+                      <div>
+                        <InlineEdit type="text" label="CNX Sourcing Status" fieldName="cnx_sourcing_status" value={c.cnx_sourcing_status} onSave={handleFieldSave} />
+                        <InlineEdit type="url" label="CNX Form Screenshots" fieldName="cnx_form_screenshots" value={c.cnx_form_screenshots} onSave={handleFieldSave} />
+                        <InlineEdit type="url" label="CNX AMCAT Screenshot" fieldName="cnx_amcat_screenshot" value={c.cnx_amcat_screenshot} onSave={handleFieldSave} />
+                      </div>
+                      <div>
+                        <InlineEdit type="text" label="CNX Comp Grade" fieldName="cnx_comp_grade" value={c.cnx_comp_grade} onSave={handleFieldSave} readOnly />
+                        <InlineEdit type="text" label="CNX Requisition ID" fieldName="cnx_requisition_id" value={c.cnx_requisition_id} onSave={handleFieldSave} readOnly />
+                        <InlineEdit type="text" label="CNX Recruiter" fieldName="cnx_recruiter" value={c.cnx_recruiter} onSave={handleFieldSave} readOnly />
+                        <InlineEdit type="text" label="CNX Pseudo Client" fieldName="cnx_pseudo_client" value={c.cnx_pseudo_client} onSave={handleFieldSave} readOnly />
+                        <InlineEdit type="text" label="CNX Job Function" fieldName="cnx_job_function" value={c.cnx_job_function} onSave={handleFieldSave} readOnly />
+                        <InlineEdit type="url" label="CNX Workday Link" fieldName="cnx_workday_link" value={c.cnx_workday_link} onSave={handleFieldSave} readOnly />
                       </div>
                     </div>
-                  ))}
-                {![
-                  c.airful_notes,
-                  c.sourcer_notes,
-                  c.comments,
-                  c.client_realtime_feedback,
-                  c.af_realtime_updates,
-                ].some(Boolean) && (
-                  <p className="text-sm text-muted-foreground py-8 text-center">
-                    No notes recorded
-                  </p>
-                )}
+                  </SectionCard>
+                </div>
+              )}
+
+              {/* Metadata */}
+              <div className="mt-6 flex items-center gap-6 text-xs text-muted-foreground">
+                <span>
+                  Created:{" "}
+                  {c.created_at
+                    ? new Date(c.created_at).toLocaleDateString("en-IN", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : "—"}
+                </span>
+                <span>
+                  Updated:{" "}
+                  {c.updated_at
+                    ? new Date(c.updated_at).toLocaleDateString("en-IN", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : "—"}
+                </span>
               </div>
             </TabsContent>
 
+            {/* ─── Experience Tab ─── */}
+            <TabsContent value="experience" className="mt-6">
+              <SectionCard>
+                <InlineEdit
+                  type="textarea"
+                  label="Previous Work Experience"
+                  fieldName="previous_work_exp"
+                  value={c.previous_work_exp}
+                  onSave={handleFieldSave}
+                />
+              </SectionCard>
+            </TabsContent>
+
+            {/* ─── Notes Tab ─── */}
+            <TabsContent value="notes" className="mt-6">
+              <div className="space-y-4">
+                <SectionCard>
+                  <InlineEdit type="textarea" label="Airful Notes" fieldName="airful_notes" value={c.airful_notes} onSave={handleFieldSave} />
+                </SectionCard>
+                <SectionCard>
+                  <InlineEdit type="textarea" label="Sourcer Notes" fieldName="sourcer_notes" value={c.sourcer_notes} onSave={handleFieldSave} />
+                </SectionCard>
+                <SectionCard>
+                  <InlineEdit type="textarea" label="Comments" fieldName="comments" value={c.comments} onSave={handleFieldSave} />
+                </SectionCard>
+                <SectionCard>
+                  <InlineEdit type="textarea" label="Client Realtime Feedback" fieldName="client_realtime_feedback" value={c.client_realtime_feedback} onSave={handleFieldSave} />
+                </SectionCard>
+                <SectionCard>
+                  <InlineEdit type="textarea" label="Airful Realtime Updates" fieldName="af_realtime_updates" value={c.af_realtime_updates} onSave={handleFieldSave} />
+                </SectionCard>
+              </div>
+            </TabsContent>
+
+            {/* ─── Resume Tab ─── */}
             <TabsContent value="resume" className="mt-6">
               {c.resume_text ? (
                 <div className="space-y-4">
@@ -448,7 +426,7 @@ export function CandidateDetail({
                     <div>
                       <Button variant="outline" size="sm" asChild>
                         <a
-                          href={c.resume_url}
+                          href={c.resume_url!}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
@@ -485,7 +463,7 @@ export function CandidateDetail({
                       asChild
                     >
                       <a
-                        href={c.resume_url}
+                        href={c.resume_url!}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
