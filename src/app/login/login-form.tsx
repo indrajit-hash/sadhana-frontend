@@ -62,9 +62,14 @@ export function LoginForm() {
   return (
     <div className="w-full max-w-sm px-6">
       <div className="flex flex-col items-center mb-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 font-mono text-lg font-bold text-primary mb-4">
-          S
-        </div>
+        <Image
+          src="/logoairful.png"
+          alt="Airful"
+          width={48}
+          height={48}
+          className="mb-4 rounded-xl"
+          priority
+        />
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Sign in to Sadhana
         </h1>

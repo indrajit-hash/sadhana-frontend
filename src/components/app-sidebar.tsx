@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import { Users, Briefcase, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
@@ -62,9 +63,13 @@ export function AppSidebar({ user }: { user: AuthUser }) {
             href="/candidates"
             className="flex items-center gap-2.5 overflow-hidden"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-mono text-sm font-bold text-primary">
-              S
-            </div>
+            <Image
+              src="/logoairful.png"
+              alt="Airful"
+              width={32}
+              height={32}
+              className="shrink-0 rounded-lg"
+            />
             {!collapsed && (
               <span className="text-sm font-semibold tracking-tight text-sidebar-accent-foreground">
                 Sadhana
