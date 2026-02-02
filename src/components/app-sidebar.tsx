@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
-import { Users, Briefcase, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
+import { LayoutDashboard, Users, Briefcase, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import {
@@ -26,6 +26,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { AuthUser } from "@/lib/auth-context";
 
 const NAV_ITEMS = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, shortcut: "0" },
   { href: "/candidates", label: "Candidates", icon: Users, shortcut: "1" },
   { href: "/jrs", label: "Requisitions", icon: Briefcase, shortcut: "2" },
 ];
@@ -60,7 +61,7 @@ export function AppSidebar({ user }: { user: AuthUser }) {
         {/* Logo */}
         <div className="flex h-14 items-center border-b border-sidebar-border px-3">
           <Link
-            href="/candidates"
+            href="/dashboard"
             className="flex items-center gap-2.5 overflow-hidden"
           >
             <Image

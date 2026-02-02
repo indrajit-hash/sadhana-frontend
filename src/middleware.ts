@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
 // Routes that belong to the dashboard (app.airful.work)
-const DASHBOARD_ROUTES = ["/candidates", "/jrs"];
+const DASHBOARD_ROUTES = ["/dashboard", "/candidates", "/jrs"];
 // Routes that belong to the public site (airful.work)
 const PUBLIC_ROUTES = ["/about", "/careers", "/case-studies", "/privacy", "/terms"];
 // Routes that should never require auth
@@ -65,6 +65,10 @@ export async function middleware(request: NextRequest) {
 
   // On localhost, only enforce auth — no hostname redirects
   if (isLocalhost) {
+    // Redirect "/" to "/dashboard" on localhost
+    if (pathname === "/") {
+      return redirectWithCookies(new URL("/dashboard", request.url));
+    }
     if (isDashboardRoute) {
       const user = await getUser();
       if (!user) {
@@ -76,20 +80,20 @@ export async function middleware(request: NextRequest) {
     if (pathname === "/login") {
       const user = await getUser();
       if (user) {
-        return redirectWithCookies(new URL("/candidates", request.url));
+        return redirectWithCookies(new URL("/dashboard", request.url));
       }
     }
     return supabaseResponse;
   }
 
-  // app.airful.work: redirect public routes to airful.work
+  // app.airful.work: redirect public routes to airful.work, "/" to /dashboard
   if (isAppSubdomain) {
     if (isPublicRoute) {
       const mainDomain = hostname.replace("app.", "");
       return redirectWithCookies(new URL(pathname, `https://${mainDomain}`));
     }
     if (pathname === "/") {
-      return redirectWithCookies(new URL("/candidates", request.url));
+      return redirectWithCookies(new URL("/dashboard", request.url));
     }
   }
 
@@ -114,7 +118,7 @@ export async function middleware(request: NextRequest) {
   if (pathname === "/login") {
     const user = await getUser();
     if (user) {
-      return redirectWithCookies(new URL("/candidates", request.url));
+      return redirectWithCookies(new URL("/dashboard", request.url));
     }
   }
 

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const redirectTo = searchParams.get("redirect") || "/candidates";
+  const redirectTo = searchParams.get("redirect") || "/dashboard";
 
   if (code) {
     const supabase = await createClient();

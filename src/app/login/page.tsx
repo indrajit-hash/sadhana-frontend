@@ -12,7 +12,7 @@ export default async function LoginPage({
 
   if (user) {
     const params = await searchParams;
-    redirect(params.redirect || "/candidates");
+    redirect(params.redirect || "/dashboard");
   }
 
   return <LoginForm />;

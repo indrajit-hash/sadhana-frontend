@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Users, Briefcase, Search } from "lucide-react";
+import { LayoutDashboard, Users, Briefcase, Search } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -31,9 +31,10 @@ export function CommandPalette() {
         setOpen((prev) => !prev);
       }
       // Number shortcuts for navigation
-      if (!open && (e.key === "1" || e.key === "2") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!open && (e.key === "0" || e.key === "1" || e.key === "2") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const target = e.target as HTMLElement;
         if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
+        if (e.key === "0") router.push("/dashboard");
         if (e.key === "1") router.push("/candidates");
         if (e.key === "2") router.push("/jrs");
       }
@@ -145,6 +146,15 @@ export function CommandPalette() {
         )}
 
         <CommandGroup heading="Navigation">
+          <CommandItem
+            onSelect={() => {
+              router.push("/dashboard");
+              setOpen(false);
+            }}
+          >
+            <LayoutDashboard className="mr-2 h-4 w-4" />
+            Dashboard
+          </CommandItem>
           <CommandItem
             onSelect={() => {
               router.push("/candidates");
