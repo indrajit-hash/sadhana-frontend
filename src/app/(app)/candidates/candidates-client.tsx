@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -107,6 +107,7 @@ export function CandidatesClient({
   const [sortField, setSortField] = useState<SortField>("created_at");
   const [sortAsc, setSortAsc] = useState(false);
   const searchTimeout = useRef<NodeJS.Timeout>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const fetchWithFilters = useCallback(
     async (parsed: ParsedSearch, stages: PipelineStage[], pageNum: number, sort: SortField, asc: boolean) => {
@@ -352,6 +353,24 @@ export function CandidatesClient({
       fetchCandidates(query, stageFilters, next, sortField, sortAsc);
     }
   }, [page, query, stageFilters, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters]);
+
+  // Infinite scroll: load more when sentinel comes into view
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loading) {
+          loadMore();
+        }
+      },
+      { rootMargin: "200px" } // Start loading 200px before reaching bottom
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadMore]);
 
   const exportCsv = useCallback(() => {
     const header =
@@ -706,20 +725,11 @@ export function CandidatesClient({
           </TableBody>
         </Table>
 
-        {/* Load more */}
-        {hasMore && (
+        {/* Infinite scroll sentinel */}
+        <div ref={loadMoreRef} className="h-1" />
+        {hasMore && loading && (
           <div className="flex justify-center py-4">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={loadMore}
-              disabled={loading}
-            >
-              {loading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
-              Load more
-            </Button>
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         )}
 
