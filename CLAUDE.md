@@ -15,6 +15,7 @@ npm run dev          # Local dev server (http://localhost:3000)
 npm run build        # Production build — run this to verify changes
 npm run lint         # ESLint
 npm start            # Start production server
+npx vercel --prod --yes  # Deploy to production
 ```
 
 ### Supabase CLI
@@ -121,6 +122,14 @@ src/lib/
 - Loading states: `Loader2` icon with `animate-spin` class
 - Empty states: centered icon + message pattern
 
+### Infinite Scroll Pattern
+
+- Use `IntersectionObserver` with ScrollArea viewport as root
+- Store `hasMore`, `page`, `isLoading` in refs to avoid observer recreation
+- Only include stable callbacks (not state) in useEffect dependencies
+- **Critical:** Add `min-h-0` to `ScrollArea` with `flex-1` — flex items default to `min-height: auto` which prevents scrolling
+- Debug tip: If `clientHeight === scrollHeight`, the container isn't scrolling
+
 ## Database
 
 ### Key Tables
@@ -202,6 +211,7 @@ LLM_MODEL            # google/gemma-3-27b-it
 2. Take screenshots of affected areas using `mcp__playwright__browser_take_screenshot`
 3. Test interactive elements (dropdowns, toggles, forms) using `mcp__playwright__browser_click`
 4. Use `mcp__playwright__browser_snapshot` to inspect accessibility tree for element refs
+5. Use `mcp__playwright__browser_evaluate` to inspect DOM dimensions, scroll state, computed styles
 
 **When to test:**
 - After modifying any component in `src/components/ui/`
