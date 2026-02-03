@@ -146,17 +146,23 @@
 [data-slot="select-content"],
 [data-slot="popover-content"],
 [data-slot="dropdown-menu-content"],
-[data-slot="command-list"] {
+[data-slot="command-list"],
+[data-slot="dialog-content"] {
   background-color: var(--popover);
   color: var(--popover-foreground);
   border-color: var(--border);
+}
+
+[data-slot="dialog-overlay"] {
+  background-color: rgba(0, 0, 0, 0.5);
 }
 
 /* Light mode override for portaled content */
 .light [data-slot="select-content"],
 .light [data-slot="popover-content"],
 .light [data-slot="dropdown-menu-content"],
-.light [data-slot="command-list"] {
+.light [data-slot="command-list"],
+.light [data-slot="dialog-content"] {
   background-color: var(--popover);
   color: var(--popover-foreground);
   border-color: var(--border);
