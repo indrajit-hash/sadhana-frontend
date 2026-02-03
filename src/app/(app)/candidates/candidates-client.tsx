@@ -124,6 +124,8 @@ export function CandidatesClient({
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads
+  const hasMoreRef = useRef(hasMore); // Track hasMore in a ref to avoid observer recreation
+  hasMoreRef.current = hasMore;
 
   // Build sourcer lookup for display
   const sourcerMap = new Map(sourcers.map((s) => [s.id, s.full_name || "Unknown"]));
@@ -492,6 +494,9 @@ export function CandidatesClient({
     (ctcMax != null ? 1 : 0);
 
   // Infinite scroll: load more when sentinel comes into view
+  // IMPORTANT: We use refs (hasMoreRef, isLoadingRef) inside the callback to avoid
+  // recreating the observer when loading/hasMore state changes, which would cause
+  // the observer to fire immediately and create an infinite loading loop.
   useEffect(() => {
     const sentinel = loadMoreRef.current;
     const scrollContainer = scrollAreaRef.current?.querySelector('[data-radix-scroll-area-viewport]');
@@ -499,7 +504,7 @@ export function CandidatesClient({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loading) {
+        if (entries[0].isIntersecting && hasMoreRef.current && !isLoadingRef.current) {
           loadMore();
         }
       },
@@ -511,7 +516,7 @@ export function CandidatesClient({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, loading, loadMore]);
+  }, [loadMore]);
 
   const exportCsv = useCallback(() => {
     const header =

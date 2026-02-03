@@ -101,6 +101,8 @@ export function JRsClient({
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads
+  const hasMoreRef = useRef(hasMore); // Track hasMore in a ref to avoid observer recreation
+  hasMoreRef.current = hasMore;
 
   // Build status lookup for display
   const statusMap = new Map(statuses.map((s) => [s.id, s.status_name]));
@@ -301,6 +303,9 @@ export function JRsClient({
   }, [page, query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]);
 
   // Infinite scroll
+  // IMPORTANT: We use refs (hasMoreRef, isLoadingRef) inside the callback to avoid
+  // recreating the observer when loading/hasMore state changes, which would cause
+  // the observer to fire immediately and create an infinite loading loop.
   useEffect(() => {
     const sentinel = loadMoreRef.current;
     const scrollContainer = scrollAreaRef.current?.querySelector('[data-radix-scroll-area-viewport]');
@@ -308,7 +313,7 @@ export function JRsClient({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loading) {
+        if (entries[0].isIntersecting && hasMoreRef.current && !isLoadingRef.current) {
           loadMore();
         }
       },
@@ -320,7 +325,7 @@ export function JRsClient({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, loading, loadMore]);
+  }, [loadMore]);
 
   const activeFilterCount =
     statusFilters.length +
