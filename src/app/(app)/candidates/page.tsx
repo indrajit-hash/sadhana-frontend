@@ -5,12 +5,18 @@ import { CandidatesClient } from "./candidates-client";
 
 export const dynamic = "force-dynamic";
 
-async function getCandidates(): Promise<{
+interface Sourcer {
+  id: string;
+  full_name: string | null;
+}
+
+async function getCandidatesAndLookups(): Promise<{
   candidates: Candidate[];
   totalCount: number;
+  sourcers: Sourcer[];
 }> {
   const supabase = await createClient();
-  const [dataRes, countRes] = await Promise.all([
+  const [dataRes, countRes, sourcersRes] = await Promise.all([
     supabase
       .from("candidates")
       .select(CANDIDATE_COLUMNS)
@@ -19,16 +25,28 @@ async function getCandidates(): Promise<{
     supabase
       .from("candidates")
       .select("*", { count: "exact", head: true }),
+    supabase
+      .from("profiles")
+      .select("id, full_name")
+      .eq("is_team_member", true)
+      .order("full_name"),
   ]);
 
   return {
     candidates: (dataRes.data as Candidate[]) || [],
     totalCount: countRes.count || 0,
+    sourcers: (sourcersRes.data as Sourcer[]) || [],
   };
 }
 
 export default async function CandidatesPage() {
-  const { candidates, totalCount } = await getCandidates();
+  const { candidates, totalCount, sourcers } = await getCandidatesAndLookups();
 
-  return <CandidatesClient initialCandidates={candidates} totalCount={totalCount} />;
+  return (
+    <CandidatesClient
+      initialCandidates={candidates}
+      totalCount={totalCount}
+      sourcers={sourcers}
+    />
+  );
 }

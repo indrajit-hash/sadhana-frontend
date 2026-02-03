@@ -98,7 +98,7 @@ export interface Candidate {
 }
 
 export const CANDIDATE_COLUMNS =
-  "id, full_name, first_name, email, phone, city_of_residence, country_of_residence, years_experience, current_ctc_lpa, expected_ctc_lpa, notice_period_days, tech_stack, general_status, resume_url, linkedin_url, github_id, source_name, suitable_for_jr, suitable_for_client, highest_qualification, previous_work_exp, about_self, languages_known, motivation_to_change, created_at, updated_at";
+  "id, full_name, first_name, email, phone, city_of_residence, country_of_residence, years_experience, current_ctc_lpa, expected_ctc_lpa, notice_period_days, tech_stack, general_status, resume_url, linkedin_url, github_id, source_name, sourcer_id, suitable_for_jr, suitable_for_client, highest_qualification, previous_work_exp, about_self, languages_known, motivation_to_change, created_at, updated_at";
 
 export interface JobRequisition {
   id: string;

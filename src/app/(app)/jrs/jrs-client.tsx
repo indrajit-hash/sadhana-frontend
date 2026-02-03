@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -11,14 +11,54 @@ import {
   Target,
   Loader2,
   ChevronRight,
+  ChevronDown,
+  Filter,
+  ArrowUp,
+  ArrowDown,
+  X,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
 import { createClient } from "@/lib/supabase/client";
 
 const supabase = createClient();
+
+type SortField = "created_at" | "priority" | "target_closure_date";
+
+const SORT_OPTIONS: { value: SortField; label: string; defaultAsc: boolean }[] = [
+  { value: "created_at", label: "Date Created", defaultAsc: false },
+  { value: "priority", label: "Priority", defaultAsc: true },
+  { value: "target_closure_date", label: "Target Closure", defaultAsc: true },
+];
+
+const NAUKRI_STATUS_OPTIONS = [
+  { value: "true", label: "Posted" },
+  { value: "false", label: "Not Posted" },
+  { value: "NA", label: "N/A" },
+];
+
+interface StatusDef {
+  id: string;
+  status_name: string;
+  sort_order: number;
+}
+
+interface Client {
+  id: string;
+  name: string;
+}
+
+const JR_COLUMNS = "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_at";
 
 function formatTechs(tech: string | null): string[] {
   if (!tech) return [];
@@ -32,46 +72,258 @@ function formatTechs(tech: string | null): string[] {
 export function JRsClient({
   initialJRs,
   totalCount,
+  statuses,
+  clients,
 }: {
   initialJRs: any[];
   totalCount: number;
+  statuses: StatusDef[];
+  clients: Client[];
 }) {
   const [jrs, setJrs] = useState(initialJRs);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
-  const searchTimeout = useRef<NodeJS.Timeout>(null);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(initialJRs.length === 100);
 
-  const handleSearch = useCallback((value: string) => {
-    setQuery(value);
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    searchTimeout.current = setTimeout(async () => {
-      if (value.length < 2) {
-        // Reset to initial
-        const { data } = await supabase
-          .from("job_requisitions")
-          .select(
-            "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, created_at"
-          )
-          .order("created_at", { ascending: false })
-          .limit(100);
-        setJrs(data || []);
-        return;
-      }
+  // Filters
+  const [statusFilters, setStatusFilters] = useState<string[]>([]);
+  const [priorityFilters, setPriorityFilters] = useState<number[]>([]);
+  const [clientFilters, setClientFilters] = useState<string[]>([]);
+  const [publishedFilter, setPublishedFilter] = useState<boolean | null>(null);
+  const [naukriFilters, setNaukriFilters] = useState<string[]>([]);
+
+  // Sorting
+  const [sortField, setSortField] = useState<SortField>("created_at");
+  const [sortAsc, setSortAsc] = useState(false);
+
+  const searchTimeout = useRef<NodeJS.Timeout>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  // Build status lookup for display
+  const statusMap = new Map(statuses.map((s) => [s.id, s.status_name]));
+  const clientMap = new Map(clients.map((c) => [c.id, c.name]));
+
+  const fetchJRs = useCallback(
+    async (
+      searchQuery: string,
+      statusIds: string[],
+      priorities: number[],
+      clientIds: string[],
+      published: boolean | null,
+      naukri: string[],
+      pageNum: number,
+      sort: SortField,
+      asc: boolean
+    ) => {
       setLoading(true);
-      const { data } = await supabase
-        .from("job_requisitions")
-        .select(
-          "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, created_at"
-        )
-        .or(
-          `jr_number.ilike.%${value}%,position_name_text.ilike.%${value}%,mandatory_technologies.ilike.%${value}%,preferred_cities.ilike.%${value}%`
-        )
-        .order("created_at", { ascending: false })
-        .limit(100);
-      setJrs(data || []);
+      let builder = supabase.from("job_requisitions").select(JR_COLUMNS);
+
+      // Text search
+      if (searchQuery.length >= 2) {
+        builder = builder.or(
+          `jr_number.ilike.%${searchQuery}%,position_name_text.ilike.%${searchQuery}%,mandatory_technologies.ilike.%${searchQuery}%,preferred_cities.ilike.%${searchQuery}%`
+        );
+      }
+
+      // Status filter
+      if (statusIds.length > 0) {
+        builder = builder.in("status_id", statusIds);
+      }
+
+      // Priority filter
+      if (priorities.length > 0) {
+        builder = builder.in("priority", priorities);
+      }
+
+      // Client filter
+      if (clientIds.length > 0) {
+        builder = builder.in("client_id", clientIds);
+      }
+
+      // Published filter
+      if (published !== null) {
+        builder = builder.eq("published_on_website", published);
+      }
+
+      // Naukri status filter
+      if (naukri.length > 0) {
+        builder = builder.in("naukri_post_status", naukri);
+      }
+
+      const { data } = await builder
+        .order(sort, { ascending: asc, nullsFirst: false })
+        .range(pageNum * 100, (pageNum + 1) * 100 - 1);
+
+      const results = data || [];
+      if (pageNum === 0) {
+        setJrs(results);
+      } else {
+        setJrs((prev) => [...prev, ...results]);
+      }
+      setHasMore(results.length === 100);
       setLoading(false);
-    }, 300);
-  }, []);
+    },
+    []
+  );
+
+  const handleSearch = useCallback(
+    (value: string) => {
+      setQuery(value);
+      setPage(0);
+      if (searchTimeout.current) clearTimeout(searchTimeout.current);
+
+      searchTimeout.current = setTimeout(() => {
+        fetchJRs(
+          value,
+          statusFilters,
+          priorityFilters,
+          clientFilters,
+          publishedFilter,
+          naukriFilters,
+          0,
+          sortField,
+          sortAsc
+        );
+      }, 300);
+    },
+    [statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+  );
+
+  const handleSort = useCallback(
+    (field: SortField) => {
+      const option = SORT_OPTIONS.find((o) => o.value === field);
+      const newAsc = field === sortField ? !sortAsc : (option?.defaultAsc ?? false);
+      setSortField(field);
+      setSortAsc(newAsc);
+      setPage(0);
+      fetchJRs(
+        query,
+        statusFilters,
+        priorityFilters,
+        clientFilters,
+        publishedFilter,
+        naukriFilters,
+        0,
+        field,
+        newAsc
+      );
+    },
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+  );
+
+  const toggleStatusFilter = useCallback(
+    (statusId: string) => {
+      const updated = statusFilters.includes(statusId)
+        ? statusFilters.filter((s) => s !== statusId)
+        : [...statusFilters, statusId];
+      setStatusFilters(updated);
+      setPage(0);
+      fetchJRs(query, updated, priorityFilters, clientFilters, publishedFilter, naukriFilters, 0, sortField, sortAsc);
+    },
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+  );
+
+  const togglePriorityFilter = useCallback(
+    (priority: number) => {
+      const updated = priorityFilters.includes(priority)
+        ? priorityFilters.filter((p) => p !== priority)
+        : [...priorityFilters, priority];
+      setPriorityFilters(updated);
+      setPage(0);
+      fetchJRs(query, statusFilters, updated, clientFilters, publishedFilter, naukriFilters, 0, sortField, sortAsc);
+    },
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+  );
+
+  const toggleClientFilter = useCallback(
+    (clientId: string) => {
+      const updated = clientFilters.includes(clientId)
+        ? clientFilters.filter((c) => c !== clientId)
+        : [...clientFilters, clientId];
+      setClientFilters(updated);
+      setPage(0);
+      fetchJRs(query, statusFilters, priorityFilters, updated, publishedFilter, naukriFilters, 0, sortField, sortAsc);
+    },
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+  );
+
+  const togglePublishedFilter = useCallback(
+    (value: boolean | null) => {
+      setPublishedFilter(value);
+      setPage(0);
+      fetchJRs(query, statusFilters, priorityFilters, clientFilters, value, naukriFilters, 0, sortField, sortAsc);
+    },
+    [query, statusFilters, priorityFilters, clientFilters, naukriFilters, sortField, sortAsc, fetchJRs]
+  );
+
+  const toggleNaukriFilter = useCallback(
+    (status: string) => {
+      const updated = naukriFilters.includes(status)
+        ? naukriFilters.filter((s) => s !== status)
+        : [...naukriFilters, status];
+      setNaukriFilters(updated);
+      setPage(0);
+      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, updated, 0, sortField, sortAsc);
+    },
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+  );
+
+  const clearFilters = useCallback(() => {
+    setStatusFilters([]);
+    setPriorityFilters([]);
+    setClientFilters([]);
+    setPublishedFilter(null);
+    setNaukriFilters([]);
+    setPage(0);
+    fetchJRs(query, [], [], [], null, [], 0, sortField, sortAsc);
+  }, [query, sortField, sortAsc, fetchJRs]);
+
+  const loadMore = useCallback(() => {
+    const next = page + 1;
+    setPage(next);
+    fetchJRs(
+      query,
+      statusFilters,
+      priorityFilters,
+      clientFilters,
+      publishedFilter,
+      naukriFilters,
+      next,
+      sortField,
+      sortAsc
+    );
+  }, [page, query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]);
+
+  // Infinite scroll
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    const scrollContainer = scrollAreaRef.current?.querySelector('[data-radix-scroll-area-viewport]');
+    if (!sentinel || !scrollContainer) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loading) {
+          loadMore();
+        }
+      },
+      {
+        root: scrollContainer,
+        rootMargin: "200px",
+      }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadMore]);
+
+  const activeFilterCount =
+    statusFilters.length +
+    priorityFilters.length +
+    clientFilters.length +
+    (publishedFilter !== null ? 1 : 0) +
+    naukriFilters.length;
 
   return (
     <div className="flex h-full flex-col">
@@ -93,9 +345,9 @@ export function JRsClient({
         </Button>
       </div>
 
-      {/* Search */}
-      <div className="flex items-center gap-3 border-b border-border px-6 py-3">
-        <div className="relative flex-1 max-w-md">
+      {/* Search + Filters */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-6 py-3">
+        <div className="relative flex-1 min-w-[200px] max-w-md">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search JR number, position, skills, city..."
@@ -104,16 +356,214 @@ export function JRsClient({
             className="h-8 pl-9 text-sm bg-secondary/30"
           />
         </div>
+
+        {/* Status Filter */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8">
+              <Filter className="mr-1.5 h-3.5 w-3.5" />
+              Status
+              {statusFilters.length > 0 && (
+                <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">
+                  {statusFilters.length}
+                </Badge>
+              )}
+              <ChevronDown className="ml-1 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-56 max-h-64 overflow-auto">
+            <DropdownMenuLabel>JR Status</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {statuses.map((status) => (
+              <DropdownMenuCheckboxItem
+                key={status.id}
+                checked={statusFilters.includes(status.id)}
+                onCheckedChange={() => toggleStatusFilter(status.id)}
+              >
+                {status.status_name}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Priority Filter */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8">
+              <Target className="mr-1.5 h-3.5 w-3.5" />
+              Priority
+              {priorityFilters.length > 0 && (
+                <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">
+                  {priorityFilters.length}
+                </Badge>
+              )}
+              <ChevronDown className="ml-1 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-36">
+            <DropdownMenuLabel>Priority Level</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {[1, 2, 3, 4, 5].map((p) => (
+              <DropdownMenuCheckboxItem
+                key={p}
+                checked={priorityFilters.includes(p)}
+                onCheckedChange={() => togglePriorityFilter(p)}
+              >
+                P{p} {p <= 2 ? "(High)" : p >= 4 ? "(Low)" : ""}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Client Filter */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8">
+              Client
+              {clientFilters.length > 0 && (
+                <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">
+                  {clientFilters.length}
+                </Badge>
+              )}
+              <ChevronDown className="ml-1 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-56 max-h-64 overflow-auto">
+            <DropdownMenuLabel>Client</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {clients.map((client) => (
+              <DropdownMenuCheckboxItem
+                key={client.id}
+                checked={clientFilters.includes(client.id)}
+                onCheckedChange={() => toggleClientFilter(client.id)}
+              >
+                {client.name}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Published Filter */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8">
+              Published
+              {publishedFilter !== null && (
+                <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">
+                  1
+                </Badge>
+              )}
+              <ChevronDown className="ml-1 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-36">
+            <DropdownMenuLabel>On Website</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={publishedFilter === null}
+              onCheckedChange={() => togglePublishedFilter(null)}
+            >
+              All
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={publishedFilter === true}
+              onCheckedChange={() => togglePublishedFilter(true)}
+            >
+              Published
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={publishedFilter === false}
+              onCheckedChange={() => togglePublishedFilter(false)}
+            >
+              Not Published
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Naukri Filter */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8">
+              Naukri
+              {naukriFilters.length > 0 && (
+                <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">
+                  {naukriFilters.length}
+                </Badge>
+              )}
+              <ChevronDown className="ml-1 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-36">
+            <DropdownMenuLabel>Naukri Status</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {NAUKRI_STATUS_OPTIONS.map((opt) => (
+              <DropdownMenuCheckboxItem
+                key={opt.value}
+                checked={naukriFilters.includes(opt.value)}
+                onCheckedChange={() => toggleNaukriFilter(opt.value)}
+              >
+                {opt.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Sort Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8">
+              {sortAsc ? (
+                <ArrowUp className="mr-1.5 h-3.5 w-3.5" />
+              ) : (
+                <ArrowDown className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              {SORT_OPTIONS.find((o) => o.value === sortField)?.label || "Sort"}
+              <ChevronDown className="ml-1 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-44">
+            <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {SORT_OPTIONS.map((option) => (
+              <DropdownMenuCheckboxItem
+                key={option.value}
+                checked={sortField === option.value}
+                onCheckedChange={() => handleSort(option.value)}
+              >
+                <span className="flex items-center justify-between w-full">
+                  {option.label}
+                  {sortField === option.value &&
+                    (sortAsc ? <ArrowUp className="h-3 w-3 ml-2" /> : <ArrowDown className="h-3 w-3 ml-2" />)}
+                </span>
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {activeFilterCount > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs text-muted-foreground"
+            onClick={clearFilters}
+          >
+            <X className="mr-1 h-3 w-3" />
+            Clear filters
+          </Button>
+        )}
+
         {loading && (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         )}
       </div>
 
       {/* JR List */}
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1" ref={scrollAreaRef}>
         <div className="divide-y divide-border/50">
           {jrs.map((jr) => {
             const techs = formatTechs(jr.mandatory_technologies);
+            const statusName = statusMap.get(jr.status_id) || "";
+            const clientName = clientMap.get(jr.client_id) || "";
 
             return (
               <Link
@@ -135,6 +585,11 @@ export function JRsClient({
                         P{jr.priority}
                       </Badge>
                     )}
+                    {statusName && (
+                      <Badge variant="outline" className="text-[10px]">
+                        {statusName}
+                      </Badge>
+                    )}
                     {jr.engagement_type && (
                       <span className="text-[10px] text-muted-foreground">
                         {jr.engagement_type}
@@ -144,6 +599,11 @@ export function JRsClient({
                   <p className="text-sm font-medium text-foreground truncate">
                     {jr.position_name_text || "Open Position"}
                   </p>
+                  {clientName && (
+                    <p className="text-xs text-muted-foreground truncate">
+                      {clientName}
+                    </p>
+                  )}
 
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     {jr.preferred_cities && (
@@ -188,6 +648,14 @@ export function JRsClient({
             );
           })}
         </div>
+
+        {/* Infinite scroll sentinel */}
+        <div ref={loadMoreRef} className="h-1" />
+        {hasMore && loading && (
+          <div className="flex justify-center py-4">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        )}
 
         {jrs.length === 0 && !loading && (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">

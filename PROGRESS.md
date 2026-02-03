@@ -361,3 +361,84 @@ UPDATE candidates SET sourcer_id = '...' WHERE sourcing_credit ILIKE '%name%'
 3. Add sort controls to candidates table (already partially implemented)
 4. Phase 2: Analytics dashboard, email outreach
 5. Consider virtualized list for very large result sets (currently loads all into DOM)
+
+---
+
+## Session 8 — 2026-02-03
+
+### Context
+Extending filter and sort capabilities on both Candidates and JRs pages. Adding dropdown filters for common filter operations and sorting options.
+
+### Completed
+- [x] **JRs page extended filters:** Added 5 new filter dropdowns:
+  - Status (13 JR statuses from `demand_status_definitions` lookup table)
+  - Priority (P1-P5 with high/low labels)
+  - Client (42 clients from `clients` table)
+  - Published on Website (All/Published/Not Published)
+  - Naukri Post Status (Posted/Not Posted/N/A)
+- [x] **JRs page sorting:** Added sort dropdown with Date Created, Priority, Target Closure options
+- [x] **JRs page infinite scroll:** Same pattern as candidates - IntersectionObserver with ScrollArea viewport
+- [x] **JRs page status display:** Shows status name badge on each JR card using lookup table
+- [x] **Candidates page extended filters:** Added 3 new filter dropdowns:
+  - Sourcer/Recruiter (13 team members from `profiles` where `is_team_member=true`)
+  - CTC Range (min/max LPA inputs)
+  - Suitable for JR (text search filter)
+- [x] **Clear filters button:** Both pages now show "Clear filters" with count when any filter is active
+- [x] **Server-side lookup data:** Both pages fetch lookup data (statuses, clients, sourcers) server-side and pass as props
+
+### Implementation Details
+
+**JRs Filter Architecture:**
+```
+page.tsx:       Fetches statuses from demand_status_definitions, clients from clients table
+jrs-client.tsx: Receives lookup data as props, builds Maps for display lookup
+                5 filter states + sort state, all filters combine with AND logic
+                Supabase queries use .in() for multi-select, .eq() for single-select
+```
+
+**Candidates Filter Architecture:**
+```
+page.tsx:       Fetches sourcers from profiles where is_team_member=true
+candidates-client.tsx: Sourcer dropdown (multi-select)
+                       CTC range inputs (gte/lte on current_ctc_lpa)
+                       JR Fit text input (ilike on suitable_for_jr)
+                       All filters pass through both fetchCandidates and fetchWithFilters
+```
+
+### Filter UX Patterns
+- Multi-select dropdowns show count badge on trigger button
+- CTC filter shows "Min-Max L" badge when active
+- Text filters debounce 400ms before querying
+- All filters reset page to 0 and clear hasMore state
+- "Clear filters" button clears all filters at once
+
+### Modified Files
+```
+src/app/(app)/jrs/page.tsx              — Fetch statuses + clients for filter dropdowns
+src/app/(app)/jrs/jrs-client.tsx        — Full rewrite: filters, sorting, infinite scroll
+src/app/(app)/candidates/page.tsx       — Fetch sourcers for filter dropdown
+src/app/(app)/candidates/candidates-client.tsx — Added sourcer, CTC, JR fit filters
+src/lib/types.ts                        — Added sourcer_id to CANDIDATE_COLUMNS
+```
+
+### Database Queries
+```
+JRs page fetches:
+- demand_status_definitions (id, status_name, sort_order) — 13 statuses
+- clients (id, name) — 42 clients
+
+Candidates page fetches:
+- profiles (id, full_name) where is_team_member=true — 13 sourcers
+```
+
+### Known Issues / Future Work
+1. **Tech stack filter for candidates:** Currently only CTC/Sourcer/JR filters added. Could add tech stack multi-select.
+2. **Filter persistence:** Filters reset on page refresh. Could save to URL params or localStorage.
+3. **Combined filter counts:** Total filter count shown but individual breakdowns could be more granular.
+4. **JR status colors:** Status badges are plain outline style. Could add color coding by stage.
+
+### Next Steps
+1. Add Supabase Auth (email/password) + RLS policies
+2. Add "Tag to JR" action from candidate detail
+3. Consider adding tech stack multi-select filter for candidates
+4. Phase 2: Analytics dashboard, email outreach
