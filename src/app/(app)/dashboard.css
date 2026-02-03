@@ -136,6 +136,32 @@
   }
 }
 
+/* ═══════════════════════════════════════════════
+   Fix for Radix UI portaled components
+   (Select, Dialog, Popover, DropdownMenu, etc.)
+   Portaled elements render directly to <body> and
+   need explicit backgrounds since Tailwind v4's
+   bg-popover may not resolve correctly in portals.
+   ═══════════════════════════════════════════════ */
+[data-slot="select-content"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="command-list"] {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border-color: var(--border);
+}
+
+/* Light mode override for portaled content */
+.light [data-slot="select-content"],
+.light [data-slot="popover-content"],
+.light [data-slot="dropdown-menu-content"],
+.light [data-slot="command-list"] {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border-color: var(--border);
+}
+
 /* Scrollbar — dark */
 ::-webkit-scrollbar {
   width: 6px;
