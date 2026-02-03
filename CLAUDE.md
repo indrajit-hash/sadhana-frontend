@@ -5,7 +5,7 @@
 Sadhana is a recruitment intelligence platform built for Airful's internal staffing team. Next.js 14 App Router + TypeScript + Supabase + shadcn/ui. Deployed on Vercel.
 
 - **Repo:** Airful/sadhana-frontend (private)
-- **Production:** https://sadhana-frontend.vercel.app
+- **Production:** https://airful.work (alias: https://app.airful.work)
 - **Supabase project:** uswxeoeodqyplxtchghh (ap-south-1)
 
 ## Commands
@@ -141,6 +141,8 @@ src/lib/
 | job_requisitions | 655 | 46 columns |
 | technologies | 383 | Reference table |
 | clients | 42 | Reference table |
+| demand_status_definitions | 13 | JR status lookup (status_name, sort_order) |
+| profiles | ~20 | User profiles, filter by is_team_member for sourcers |
 
 ### Important Fields
 
