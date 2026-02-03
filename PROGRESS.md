@@ -284,3 +284,80 @@ f36eef1 Add ETL scripts for Supabase data migration
 3. Add "Tag to JR" action from candidate detail
 4. Phase 2: Analytics dashboard, email outreach via Resend
 5. Consider adding `supabase db diff` to CI for migration validation
+
+---
+
+## Session 7 — 2026-02-03
+
+### Context
+UI polish, bug fixes, and UX improvements. Focus on improving visibility of UI elements, typography, and loading more data.
+
+### Completed
+- [x] **Toggle visibility fix:** "Ready to Relocate" and "US Work Permit" toggles were invisible in both light/dark modes. Fixed by adding visible border and using contrasting thumb color (`bg-foreground/70` when off, `bg-primary-foreground` when on).
+- [x] **Sourcer dropdown fix (BL-005):** Select dropdowns couldn't show "Not set" option because Radix Select requires non-empty value. Fixed by using `__not_set__` sentinel value that maps to `null` on save.
+- [x] **Team members populated:** Inserted 13 Airful team members into `team_members` table via Supabase MCP. Updated last names for 4 members (Chandana Uppin, Abdul Hannan, Shehba Abbas, Swati Reddy).
+- [x] **Sourcer data migration:** Mapped `sourcing_credit` text field to `sourcer_id` foreign key for 51 existing candidates.
+- [x] **Activity log card:** Verified Activity section is live on candidate detail pages.
+- [x] **Inter font typography:** Added Inter font via `next/font/google` with CSS variable, OpenType features (`cv11`, `ss01`), antialiased rendering, and `tracking-tight` on headings.
+- [x] **Infinite scroll:** Replaced manual "Load more" button with Intersection Observer. Automatically loads next 100 candidates when scrolling near bottom. Fixed by setting observer root to ScrollArea viewport.
+- [x] **Playwright testing instructions:** Added testing requirements to CLAUDE.md for UI changes.
+
+### Typography Implementation
+```
+layout.tsx:   Inter font loaded via next/font/google with --font-inter CSS variable
+globals.css:  --font-sans set to var(--font-inter), font-feature-settings for stylistic alternates
+              -webkit-font-smoothing: antialiased for crisp rendering
+Headings:     Added tracking-tight to page titles for tighter letter spacing
+```
+
+### Infinite Scroll Implementation
+```
+candidates-client.tsx:
+- Added loadMoreRef (sentinel div) and scrollAreaRef
+- IntersectionObserver watches sentinel with root set to ScrollArea viewport
+- 200px rootMargin to start loading before reaching bottom
+- Shows loading spinner during fetch
+```
+
+### Modified Files
+```
+src/components/ui/inline-edit.tsx            — Toggle visibility + Select sentinel value
+src/app/layout.tsx                           — Inter font loading
+src/app/globals.css                          — Font family + features
+src/app/(app)/dashboard/dashboard-client.tsx — tracking-tight heading
+src/app/(app)/candidates/candidates-client.tsx — Infinite scroll + tracking-tight
+src/app/(app)/candidates/[id]/candidate-detail.tsx — tracking-tight
+src/app/(app)/candidates/new/page.tsx        — tracking-tight
+src/app/(app)/jrs/jrs-client.tsx             — tracking-tight (already had)
+src/app/(app)/jrs/[id]/jr-detail.tsx         — tracking-tight
+src/app/(app)/jrs/new/page.tsx               — tracking-tight
+CLAUDE.md                                    — Playwright testing instructions
+BACKLOG.md                                   — BL-005 marked resolved
+```
+
+### Database Changes (via Supabase MCP)
+```sql
+-- 13 team members inserted
+INSERT INTO team_members (organization_id, first_name, last_name, work_email, ...)
+
+-- 51 candidates updated with sourcer_id
+UPDATE candidates SET sourcer_id = '...' WHERE sourcing_credit ILIKE '%name%'
+```
+
+### Git Commits
+```
+5a7c8dd Add Inter font for improved typography
+89eef10 Add infinite scroll to candidates list
+90e4ca0 Fix infinite scroll by setting correct root for Intersection Observer
+```
+
+### Known Issues Resolved
+- **BL-005:** Sourcer dropdown missing values — fixed with sentinel value pattern
+- Toggle visibility in light/dark modes — fixed with explicit border and thumb colors
+
+### Next Steps
+1. Add Supabase Auth (email/password) + RLS policies
+2. Add "Tag to JR" action from candidate detail
+3. Add sort controls to candidates table (already partially implemented)
+4. Phase 2: Analytics dashboard, email outreach
+5. Consider virtualized list for very large result sets (currently loads all into DOM)
