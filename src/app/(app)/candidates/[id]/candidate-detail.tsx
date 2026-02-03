@@ -15,6 +15,9 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
+  Upload,
+  Loader2,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -143,6 +146,8 @@ export function CandidateDetail({
   const [saving, setSaving] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [resumeUploading, setResumeUploading] = useState(false);
+  const [extractionStatus, setExtractionStatus] = useState<"idle" | "uploading" | "extracting" | "parsing" | "done" | "error">("idle");
   const auth = useAuth();
 
   const stage = getStageForStatus(c.general_status);
@@ -181,6 +186,123 @@ export function CandidateDetail({
     }
     toast.success("Updated");
     return true;
+  };
+
+  // ─── Resume Upload ───
+  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const maxSize = 4 * 1024 * 1024;
+    if (file.size > maxSize) {
+      toast.error("File too large. Maximum size is 4MB.");
+      return;
+    }
+
+    if (!file.name.match(/\.(pdf|docx|doc)$/i)) {
+      toast.error("Please upload a PDF or DOCX file.");
+      return;
+    }
+
+    setResumeUploading(true);
+    setExtractionStatus("uploading");
+
+    try {
+      // Step 1: Upload to Supabase Storage
+      const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath = `${c.id}/${Date.now()}-${sanitizedName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("resumes")
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("resumes")
+        .getPublicUrl(filePath);
+
+      // Update candidate with resume URL
+      await supabase
+        .from("candidates")
+        .update({ resume_url: urlData.publicUrl })
+        .eq("id", c.id);
+
+      setC((cur) => ({ ...cur, resume_url: urlData.publicUrl }));
+      setExtractionStatus("extracting");
+
+      // Step 2: Extract text from resume
+      const extractFormData = new FormData();
+      extractFormData.append("file", file);
+
+      const extractRes = await fetch("/api/resume/extract", {
+        method: "POST",
+        body: extractFormData,
+      });
+
+      if (extractRes.ok) {
+        const { text } = await extractRes.json();
+        if (text) {
+          // Save extracted text
+          await supabase
+            .from("candidates")
+            .update({ resume_text: text })
+            .eq("id", c.id);
+
+          setC((cur) => ({ ...cur, resume_text: text }));
+          setExtractionStatus("parsing");
+
+          // Step 3: Parse structured fields (optional enhancement)
+          try {
+            const parseRes = await fetch("/api/resume/parse", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ text }),
+            });
+
+            if (parseRes.ok) {
+              const parsed = await parseRes.json();
+              // Only update fields that are currently empty
+              const updates: Record<string, string | number | null> = {};
+              if (!c.email && parsed.email) updates.email = parsed.email;
+              if (!c.phone && parsed.phone) updates.phone = parsed.phone;
+              if (!c.city_of_residence && parsed.city_of_residence) updates.city_of_residence = parsed.city_of_residence;
+              if (!c.country_of_residence && parsed.country_of_residence) updates.country_of_residence = parsed.country_of_residence;
+              if (!c.years_experience && parsed.years_experience) updates.years_experience = parsed.years_experience;
+              if (!c.tech_stack && parsed.tech_stack) updates.tech_stack = parsed.tech_stack;
+              if (!c.linkedin_url && parsed.linkedin_url) updates.linkedin_url = parsed.linkedin_url;
+              if (!c.highest_qualification && parsed.highest_qualification) updates.highest_qualification = parsed.highest_qualification;
+
+              if (Object.keys(updates).length > 0) {
+                await supabase
+                  .from("candidates")
+                  .update(updates)
+                  .eq("id", c.id);
+                setC((cur) => ({ ...cur, ...updates }));
+              }
+            }
+          } catch {
+            // Parsing is optional, continue silently
+          }
+
+          toast.success("Resume uploaded and processed!");
+        } else {
+          toast.success("Resume uploaded. Text extraction failed - the file may be scanned/image-based.");
+        }
+      } else {
+        toast.success("Resume uploaded. Text extraction failed.");
+      }
+
+      setExtractionStatus("done");
+    } catch (err: unknown) {
+      console.error("Resume upload error:", err);
+      toast.error("Failed to upload resume");
+      setExtractionStatus("error");
+    } finally {
+      setResumeUploading(false);
+      // Reset file input
+      e.target.value = "";
+    }
   };
 
   // ─── Interview CRUD ───
@@ -693,31 +815,78 @@ export function CandidateDetail({
 
             {/* ─── Resume Tab ─── */}
             <TabsContent value="resume" className="mt-6">
+              {/* Upload/Replace Button */}
+              <div className="flex items-center gap-3 mb-4">
+                <label>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.doc"
+                    onChange={handleResumeUpload}
+                    className="hidden"
+                    disabled={resumeUploading}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={resumeUploading}
+                    asChild
+                  >
+                    <span className="cursor-pointer">
+                      {resumeUploading ? (
+                        <>
+                          {extractionStatus === "uploading" && (
+                            <>
+                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                              Uploading...
+                            </>
+                          )}
+                          {extractionStatus === "extracting" && (
+                            <>
+                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                              Extracting text...
+                            </>
+                          )}
+                          {extractionStatus === "parsing" && (
+                            <>
+                              <Sparkles className="mr-1.5 h-3.5 w-3.5 animate-pulse" />
+                              Analyzing...
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="mr-1.5 h-3.5 w-3.5" />
+                          {c.resume_url ? "Replace Resume" : "Upload Resume"}
+                        </>
+                      )}
+                    </span>
+                  </Button>
+                </label>
+                {isValidUrl(c.resume_url) && (
+                  <Button variant="ghost" size="sm" asChild>
+                    <a
+                      href={c.resume_url!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download className="mr-1.5 h-3.5 w-3.5" />
+                      Download
+                    </a>
+                  </Button>
+                )}
+              </div>
+
+              {/* Resume Content */}
               {c.resume_text ? (
-                <div className="space-y-4">
-                  {isValidUrl(c.resume_url) && (
-                    <div>
-                      <Button variant="outline" size="sm" asChild>
-                        <a
-                          href={c.resume_url!}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <Download className="mr-1.5 h-3.5 w-3.5" />
-                          Download Original
-                        </a>
-                      </Button>
-                    </div>
-                  )}
-                  <div className="rounded-lg border border-border bg-card p-4">
-                    <p className="text-sm text-foreground/80 whitespace-pre-wrap leading-relaxed">
-                      {c.resume_text}
-                    </p>
-                  </div>
+                <div className="rounded-lg border border-border bg-card p-4">
+                  <p className="text-sm text-foreground/80 whitespace-pre-wrap leading-relaxed">
+                    {c.resume_text}
+                  </p>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-                  <FileText className="mb-3 h-8 w-8" />
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground border border-dashed border-border rounded-lg">
+                  <FileText className="mb-3 h-8 w-8 text-muted-foreground/40" />
                   {c.resume_url ? (
                     isValidUrl(c.resume_url) ? (
                       <>
@@ -725,21 +894,6 @@ export function CandidateDetail({
                         <p className="text-xs mt-1 text-muted-foreground/60">
                           The file was uploaded but text extraction may still be processing
                         </p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="mt-3"
-                          asChild
-                        >
-                          <a
-                            href={c.resume_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <Download className="mr-1.5 h-3.5 w-3.5" />
-                            Download File
-                          </a>
-                        </Button>
                       </>
                     ) : (
                       <>
@@ -750,7 +904,12 @@ export function CandidateDetail({
                       </>
                     )
                   ) : (
-                    <p className="text-sm">No resume uploaded</p>
+                    <>
+                      <p className="text-sm">No resume uploaded</p>
+                      <p className="text-xs mt-1 text-muted-foreground/60">
+                        Click &quot;Upload Resume&quot; above to add one
+                      </p>
+                    </>
                   )}
                 </div>
               )}
