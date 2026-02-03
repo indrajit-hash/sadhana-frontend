@@ -394,7 +394,7 @@ export function CandidateDetail({
                   {/* Sourcing & Pipeline */}
                   <SectionHeader>Sourcing &amp; Pipeline</SectionHeader>
                   <SectionCard>
-                    <InlineEdit type="text" label="Suitable for JR" fieldName="suitable_for_jr" value={c.suitable_for_jr} onSave={handleFieldSave} />
+                    <InlineEdit type="select" label="Tagged to JR" fieldName="suitable_for_jr" value={c.suitable_for_jr} options={lookups.jobRequisitions} onSave={handleFieldSave} />
                     <InlineEdit type="text" label="Suitable for Client" fieldName="suitable_for_client" value={c.suitable_for_client} onSave={handleFieldSave} />
                     <InlineEdit type="select" label="Sourcer" fieldName="sourcer_id" value={c.sourcer_id} options={lookups.teamMembers} onSave={handleFieldSave} />
                     <InlineEdit type="text" label="Sourcing Credit" fieldName="sourcing_credit" value={c.sourcing_credit} onSave={handleFieldSave} />

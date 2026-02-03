@@ -28,10 +28,13 @@ async function getCandidate(id: string) {
 
   const lookups: CandidateLookupData = {
     teamMembers: (teamRes.data ?? []).map((t: any) => ({ value: t.id, label: `${t.first_name || ""} ${t.last_name || ""}`.trim() })),
-    jobRequisitions: (jrRes.data ?? []).map((j) => ({
-      value: j.id,
-      label: `${j.jr_number || "—"} · ${j.position_name_text || "Untitled"}`,
-    })),
+    // Use jr_number as value (not id) to match existing suitable_for_jr text data
+    jobRequisitions: (jrRes.data ?? [])
+      .filter((j) => j.jr_number) // Exclude JRs without a number
+      .map((j) => ({
+        value: j.jr_number!,
+        label: `${j.jr_number} · ${j.position_name_text || "Untitled"}`,
+      })),
   };
 
   return {

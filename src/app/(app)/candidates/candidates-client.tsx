@@ -14,6 +14,9 @@ import {
   Loader2,
   Sparkles,
   X,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -56,6 +59,16 @@ const STAGE_COLORS: Record<PipelineStage, string> = {
   rejected: "bg-red-500/15 text-red-400 border-red-500/20",
 };
 
+type SortField = "created_at" | "full_name" | "years_experience" | "current_ctc_lpa" | "expected_ctc_lpa";
+
+const SORT_OPTIONS: { value: SortField; label: string; defaultAsc: boolean }[] = [
+  { value: "created_at", label: "Date Added", defaultAsc: false },
+  { value: "full_name", label: "Name", defaultAsc: true },
+  { value: "years_experience", label: "Experience", defaultAsc: false },
+  { value: "current_ctc_lpa", label: "Current CTC", defaultAsc: false },
+  { value: "expected_ctc_lpa", label: "Expected CTC", defaultAsc: false },
+];
+
 function formatTechStack(tech: string | null): string[] {
   if (!tech) return [];
   return tech
@@ -91,10 +104,12 @@ export function CandidatesClient({
   const [hasMore, setHasMore] = useState(initialCandidates.length === 100);
   const [parsedSearch, setParsedSearch] = useState<ParsedSearch | null>(null);
   const [nlLoading, setNlLoading] = useState(false);
+  const [sortField, setSortField] = useState<SortField>("created_at");
+  const [sortAsc, setSortAsc] = useState(false);
   const searchTimeout = useRef<NodeJS.Timeout>(null);
 
   const fetchWithFilters = useCallback(
-    async (parsed: ParsedSearch, stages: PipelineStage[], pageNum: number) => {
+    async (parsed: ParsedSearch, stages: PipelineStage[], pageNum: number, sort: SortField, asc: boolean) => {
       setLoading(true);
       let builder = supabase.from("candidates").select(CANDIDATE_COLUMNS);
       const { filters, freetext_terms } = parsed;
@@ -190,7 +205,7 @@ export function CandidatesClient({
       }
 
       const { data } = await builder
-        .order("created_at", { ascending: false })
+        .order(sort, { ascending: asc, nullsFirst: false })
         .range(pageNum * 100, (pageNum + 1) * 100 - 1);
 
       const results = (data as Candidate[]) || [];
@@ -206,7 +221,7 @@ export function CandidatesClient({
   );
 
   const fetchCandidates = useCallback(
-    async (searchQuery: string, stages: PipelineStage[], pageNum: number) => {
+    async (searchQuery: string, stages: PipelineStage[], pageNum: number, sort: SortField, asc: boolean) => {
       setLoading(true);
       let builder = supabase.from("candidates").select(CANDIDATE_COLUMNS);
 
@@ -225,7 +240,7 @@ export function CandidatesClient({
       }
 
       const { data } = await builder
-        .order("created_at", { ascending: false })
+        .order(sort, { ascending: asc, nullsFirst: false })
         .range(pageNum * 100, (pageNum + 1) * 100 - 1);
 
       const results = (data as Candidate[]) || [];
@@ -238,6 +253,22 @@ export function CandidatesClient({
       setLoading(false);
     },
     []
+  );
+
+  const handleSort = useCallback(
+    (field: SortField) => {
+      const option = SORT_OPTIONS.find((o) => o.value === field);
+      const newAsc = field === sortField ? !sortAsc : (option?.defaultAsc ?? false);
+      setSortField(field);
+      setSortAsc(newAsc);
+      setPage(0);
+      if (parsedSearch) {
+        fetchWithFilters(parsedSearch, stageFilters, 0, field, newAsc);
+      } else {
+        fetchCandidates(query, stageFilters, 0, field, newAsc);
+      }
+    },
+    [sortField, sortAsc, parsedSearch, stageFilters, query, fetchWithFilters, fetchCandidates]
   );
 
   const handleSearch = useCallback(
@@ -255,7 +286,7 @@ export function CandidatesClient({
       searchTimeout.current = setTimeout(async () => {
         if (value.length < 2) {
           setParsedSearch(null);
-          fetchCandidates(value, stageFilters, 0);
+          fetchCandidates(value, stageFilters, 0, sortField, sortAsc);
           return;
         }
 
@@ -273,7 +304,7 @@ export function CandidatesClient({
             if (parsed.filters && parsed.freetext_terms && parsed.explanation) {
               setParsedSearch(parsed);
               setNlLoading(false);
-              fetchWithFilters(parsed, stageFilters, 0);
+              fetchWithFilters(parsed, stageFilters, 0, sortField, sortAsc);
               return;
             }
           } catch {
@@ -283,18 +314,18 @@ export function CandidatesClient({
         }
 
         setParsedSearch(null);
-        fetchCandidates(value, stageFilters, 0);
+        fetchCandidates(value, stageFilters, 0, sortField, sortAsc);
       }, 500);
     },
-    [stageFilters, fetchCandidates, fetchWithFilters]
+    [stageFilters, sortField, sortAsc, fetchCandidates, fetchWithFilters]
   );
 
   const clearNlSearch = useCallback(() => {
     setParsedSearch(null);
     setQuery("");
     setPage(0);
-    fetchCandidates("", stageFilters, 0);
-  }, [stageFilters, fetchCandidates]);
+    fetchCandidates("", stageFilters, 0, sortField, sortAsc);
+  }, [stageFilters, sortField, sortAsc, fetchCandidates]);
 
   const toggleStageFilter = useCallback(
     (stage: PipelineStage) => {
@@ -304,23 +335,23 @@ export function CandidatesClient({
       setStageFilters(updated);
       setPage(0);
       if (parsedSearch) {
-        fetchWithFilters(parsedSearch, updated, 0);
+        fetchWithFilters(parsedSearch, updated, 0, sortField, sortAsc);
       } else {
-        fetchCandidates(query, updated, 0);
+        fetchCandidates(query, updated, 0, sortField, sortAsc);
       }
     },
-    [stageFilters, query, parsedSearch, fetchCandidates, fetchWithFilters]
+    [stageFilters, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters]
   );
 
   const loadMore = useCallback(() => {
     const next = page + 1;
     setPage(next);
     if (parsedSearch) {
-      fetchWithFilters(parsedSearch, stageFilters, next);
+      fetchWithFilters(parsedSearch, stageFilters, next, sortField, sortAsc);
     } else {
-      fetchCandidates(query, stageFilters, next);
+      fetchCandidates(query, stageFilters, next, sortField, sortAsc);
     }
-  }, [page, query, stageFilters, parsedSearch, fetchCandidates, fetchWithFilters]);
+  }, [page, query, stageFilters, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters]);
 
   const exportCsv = useCallback(() => {
     const header =
@@ -477,6 +508,38 @@ export function CandidatesClient({
             </DropdownMenuContent>
           </DropdownMenu>
 
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8">
+                {sortAsc ? (
+                  <ArrowUp className="mr-1.5 h-3.5 w-3.5" />
+                ) : (
+                  <ArrowDown className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                {SORT_OPTIONS.find((o) => o.value === sortField)?.label || "Sort"}
+                <ChevronDown className="ml-1 h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-44">
+              <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {SORT_OPTIONS.map((option) => (
+                <DropdownMenuCheckboxItem
+                  key={option.value}
+                  checked={sortField === option.value}
+                  onCheckedChange={() => handleSort(option.value)}
+                >
+                  <span className="flex items-center justify-between w-full">
+                    {option.label}
+                    {sortField === option.value && (
+                      sortAsc ? <ArrowUp className="h-3 w-3 ml-2" /> : <ArrowDown className="h-3 w-3 ml-2" />
+                    )}
+                  </span>
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           {stageFilters.length > 0 && (
             <Button
               variant="ghost"
@@ -486,9 +549,9 @@ export function CandidatesClient({
                 setStageFilters([]);
                 setPage(0);
                 if (parsedSearch) {
-                  fetchWithFilters(parsedSearch, [], 0);
+                  fetchWithFilters(parsedSearch, [], 0, sortField, sortAsc);
                 } else {
-                  fetchCandidates(query, [], 0);
+                  fetchCandidates(query, [], 0, sortField, sortAsc);
                 }
               }}
             >

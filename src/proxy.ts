@@ -9,7 +9,7 @@ const PUBLIC_ROUTES = ["/about", "/careers", "/case-studies", "/privacy", "/term
 // Routes that should never require auth
 const AUTH_ROUTES = ["/login", "/auth/callback"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const hostname = request.headers.get("host") || "";
   const pathname = request.nextUrl.pathname;
 
