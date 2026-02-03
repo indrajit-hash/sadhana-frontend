@@ -222,3 +222,21 @@ LLM_MODEL            # google/gemma-3-27b-it
 - Before marking UI-related tasks as complete
 
 **Note:** Local changes must be deployed to see them on app.airful.work. Test against production to verify the current state, and re-test after deployment to confirm fixes.
+
+### Test User for Playwright
+
+A dedicated test user exists for automated testing on localhost:
+
+```
+Email: claude@airful.io
+Password: claudetest2024
+```
+
+**Usage with Playwright:**
+1. Navigate to `http://localhost:3000/login`
+2. Fill email field with `claude@airful.io`
+3. Fill password field with `claudetest2024`
+4. Click "Sign in" button
+5. Wait for redirect to `/dashboard`
+
+This user has admin role and full access to test all features.
