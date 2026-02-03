@@ -105,7 +105,7 @@ export function JRDetail({
               {jr.jr_number || "No JR#"}
             </span>
             <span className="text-sm text-muted-foreground">&middot;</span>
-            <h1 className="text-sm font-semibold truncate">
+            <h1 className="text-sm font-semibold tracking-tight truncate">
               {jr.position_name_text || "Open Position"}
             </h1>
           </div>

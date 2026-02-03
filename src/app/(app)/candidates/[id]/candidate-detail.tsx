@@ -282,7 +282,7 @@ export function CandidateDetail({
         </Button>
         <Separator orientation="vertical" className="h-5" />
         <div className="flex-1 min-w-0">
-          <h1 className="text-base font-semibold truncate">{name}</h1>
+          <h1 className="text-base font-semibold tracking-tight truncate">{name}</h1>
         </div>
         <Badge variant="outline" className={`${STAGE_COLORS[stage]}`}>
           {c.general_status || getStageName(stage)}

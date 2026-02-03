@@ -134,7 +134,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-lg font-semibold">Dashboard</h1>
+        <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
         <p className="text-sm text-muted-foreground">
           Recruitment pipeline overview
         </p>

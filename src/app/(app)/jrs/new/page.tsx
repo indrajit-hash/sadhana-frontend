@@ -99,7 +99,7 @@ export default function NewJRPage() {
           </Link>
         </Button>
         <Separator orientation="vertical" className="h-5" />
-        <h1 className="text-base font-semibold">New Requisition</h1>
+        <h1 className="text-base font-semibold tracking-tight">New Requisition</h1>
       </div>
 
       <div className="flex-1 overflow-auto">
