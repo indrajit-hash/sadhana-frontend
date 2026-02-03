@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Upload, FileText, X } from "lucide-react";
+import { ArrowLeft, Loader2, Upload, FileText, X, Sparkles } from "lucide-react";
+import type { ParsedResume } from "@/lib/resume-parse-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -38,14 +39,14 @@ export default function NewCandidatePage() {
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [resumeText, setResumeText] = useState("");
   const [extractionStatus, setExtractionStatus] = useState<
-    "idle" | "extracting" | "done" | "error"
+    "idle" | "extracting" | "parsing" | "done" | "error"
   >("idle");
   const [extractionError, setExtractionError] = useState("");
 
   const set = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
-  const handleResumeSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleResumeSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -61,9 +62,70 @@ export default function NewCandidatePage() {
     }
 
     setResumeFile(file);
-    setExtractionStatus("idle"); // Just store the file, don't extract yet
+    setExtractionStatus("extracting");
     setExtractionError("");
     setResumeText("");
+
+    // Step 1: Extract text from resume
+    const extractFormData = new FormData();
+    extractFormData.append("file", file);
+
+    try {
+      const extractRes = await fetch("/api/resume/extract", {
+        method: "POST",
+        body: extractFormData,
+      });
+
+      if (!extractRes.ok) {
+        throw new Error("Failed to extract text from resume");
+      }
+
+      const { text } = await extractRes.json();
+      if (!text) {
+        setExtractionStatus("done");
+        return;
+      }
+
+      setResumeText(text);
+      setExtractionStatus("parsing");
+
+      // Step 2: Parse structured fields from text
+      try {
+        const parseRes = await fetch("/api/resume/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+
+        if (parseRes.ok) {
+          const parsed: ParsedResume = await parseRes.json();
+
+          // Auto-fill empty form fields with parsed data
+          setForm((prev) => ({
+            ...prev,
+            full_name: prev.full_name || parsed.full_name || "",
+            email: prev.email || parsed.email || "",
+            phone: prev.phone || parsed.phone || "",
+            city_of_residence: prev.city_of_residence || parsed.city_of_residence || "",
+            country_of_residence: prev.country_of_residence || parsed.country_of_residence || "",
+            years_experience: prev.years_experience || (parsed.years_experience?.toString() ?? ""),
+            tech_stack: prev.tech_stack || parsed.tech_stack || "",
+            linkedin_url: prev.linkedin_url || parsed.linkedin_url || "",
+            highest_qualification: prev.highest_qualification || parsed.highest_qualification || "",
+          }));
+
+          toast.success("Resume analyzed! Fields auto-filled where possible.");
+        }
+      } catch {
+        // Parsing failed silently - user can still fill manually
+      }
+
+      setExtractionStatus("done");
+    } catch (err: unknown) {
+      console.error("Resume extraction error:", err);
+      setExtractionStatus("error");
+      setExtractionError("Could not extract text from resume");
+    }
   };
 
   const clearResume = () => {
@@ -153,25 +215,27 @@ export default function NewCandidatePage() {
           .update({ resume_url: urlData.publicUrl })
           .eq("id", candidateId);
 
-        // Step 3: Extract text in background (non-blocking)
+        // Step 3: Extract text and save to database
         const extractFormData = new FormData();
         extractFormData.append("file", resumeFile);
-        fetch("/api/resume/extract", {
-          method: "POST",
-          body: extractFormData,
-        })
-          .then((res) => res.json())
-          .then(({ text }) => {
+        try {
+          const extractRes = await fetch("/api/resume/extract", {
+            method: "POST",
+            body: extractFormData,
+          });
+          if (extractRes.ok) {
+            const { text } = await extractRes.json();
             if (text) {
-              supabase
+              await supabase
                 .from("candidates")
                 .update({ resume_text: text })
                 .eq("id", candidateId);
             }
-          })
-          .catch(() => {
-            // Extraction failed silently - user can trigger manually later
-          });
+          }
+          // Silently ignore extraction failures - user can re-upload later
+        } catch {
+          // Extraction failed silently - user can trigger manually later
+        }
       } catch (err: any) {
         console.error("Resume upload error:", err);
         toast.error(
@@ -404,15 +468,40 @@ export default function NewCandidatePage() {
                     <span className="text-xs text-muted-foreground shrink-0">
                       ({(resumeFile.size / 1024).toFixed(0)} KB)
                     </span>
-                    <span className="text-xs text-green-400 shrink-0">
-                      Ready to upload
-                    </span>
+                    {extractionStatus === "extracting" && (
+                      <span className="text-xs text-blue-400 shrink-0 flex items-center gap-1">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Extracting text...
+                      </span>
+                    )}
+                    {extractionStatus === "parsing" && (
+                      <span className="text-xs text-purple-400 shrink-0 flex items-center gap-1">
+                        <Sparkles className="h-3 w-3 animate-pulse" />
+                        Analyzing resume...
+                      </span>
+                    )}
+                    {extractionStatus === "done" && (
+                      <span className="text-xs text-green-400 shrink-0">
+                        Ready to upload
+                      </span>
+                    )}
+                    {extractionStatus === "error" && (
+                      <span className="text-xs text-red-400 shrink-0">
+                        {extractionError || "Extraction failed"}
+                      </span>
+                    )}
+                    {extractionStatus === "idle" && (
+                      <span className="text-xs text-yellow-400 shrink-0">
+                        Processing...
+                      </span>
+                    )}
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       className="ml-auto h-6 w-6 p-0 shrink-0"
                       onClick={clearResume}
+                      disabled={extractionStatus === "extracting" || extractionStatus === "parsing"}
                     >
                       <X className="h-3.5 w-3.5" />
                     </Button>

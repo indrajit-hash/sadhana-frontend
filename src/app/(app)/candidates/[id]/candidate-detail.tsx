@@ -718,32 +718,39 @@ export function CandidateDetail({
               ) : (
                 <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <FileText className="mb-3 h-8 w-8" />
-                  {c.resume_url && !isValidUrl(c.resume_url) ? (
-                    <>
-                      <p className="text-sm">Resume file not available for download</p>
-                      <p className="text-xs mt-1 text-muted-foreground/60">
-                        Original file: {c.resume_url}
-                      </p>
-                    </>
+                  {c.resume_url ? (
+                    isValidUrl(c.resume_url) ? (
+                      <>
+                        <p className="text-sm">Resume text not yet extracted</p>
+                        <p className="text-xs mt-1 text-muted-foreground/60">
+                          The file was uploaded but text extraction may still be processing
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="mt-3"
+                          asChild
+                        >
+                          <a
+                            href={c.resume_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Download className="mr-1.5 h-3.5 w-3.5" />
+                            Download File
+                          </a>
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm">Resume file not available for download</p>
+                        <p className="text-xs mt-1 text-muted-foreground/60">
+                          Original file: {c.resume_url}
+                        </p>
+                      </>
+                    )
                   ) : (
                     <p className="text-sm">No resume uploaded</p>
-                  )}
-                  {isValidUrl(c.resume_url) && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-3"
-                      asChild
-                    >
-                      <a
-                        href={c.resume_url!}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <Download className="mr-1.5 h-3.5 w-3.5" />
-                        Download File
-                      </a>
-                    </Button>
                   )}
                 </div>
               )}
