@@ -843,7 +843,7 @@ export function CandidatesClient({
       </div>
 
       {/* Table */}
-      <ScrollArea className="flex-1" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1 min-h-0" ref={scrollAreaRef}>
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">

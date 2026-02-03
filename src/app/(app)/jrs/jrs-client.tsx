@@ -570,7 +570,7 @@ export function JRsClient({
       </div>
 
       {/* JR List */}
-      <ScrollArea className="flex-1" ref={scrollAreaRef}>
+      <ScrollArea className="flex-1 min-h-0" ref={scrollAreaRef}>
         <div className="divide-y divide-border/50">
           {jrs.map((jr) => {
             const techs = formatTechs(jr.mandatory_technologies);
