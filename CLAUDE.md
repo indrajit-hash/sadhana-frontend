@@ -99,6 +99,7 @@ src/lib/
 - Icon sizes: `h-3.5 w-3.5` (small), `h-4 w-4` (default)
 - Semi-transparent backgrounds for badges/status: `bg-blue-500/15 text-blue-400 border-blue-500/20`
 - shadcn/ui components with `variant` and `size` props
+- **Radix UI Portal Fix:** Portaled components (Dialog, Select, Popover, DropdownMenu) need explicit backgrounds in `src/app/(app)/dashboard.css` via `[data-slot="X-content"]` selectors — Tailwind v4 CSS variables don't resolve in portals
 
 ### File Naming
 
