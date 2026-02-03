@@ -39,7 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getStageForStatus, getStageName, INTERVIEW_TYPE_LABELS, INTERVIEW_TYPE_COLORS } from "@/lib/types";
+import { getStageForStatus, getStageName, INTERVIEW_TYPE_LABELS, INTERVIEW_TYPE_COLORS, PIPELINE_STAGES } from "@/lib/types";
 import type { Candidate, CandidateLookupData, PipelineStage, Interview, InterviewType } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -57,6 +57,32 @@ const STAGE_COLORS: Record<PipelineStage, string> = {
   closed: "bg-green-500/15 text-green-300 border-green-500/20",
   rejected: "bg-red-500/15 text-red-400 border-red-500/20",
 };
+
+// Flat list of all status options for the dropdown
+const STATUS_OPTIONS = Object.values(PIPELINE_STAGES).flat().map((status) => ({
+  value: status,
+  label: status,
+}));
+
+// CNX-specific sourcing status options
+const CNX_SOURCING_STATUS_OPTIONS = [
+  { value: "New", label: "New" },
+  { value: "Passed pre screen", label: "Passed pre screen" },
+  { value: "Failed pre screen", label: "Failed pre screen" },
+  { value: "sent workday link", label: "Sent workday link" },
+  { value: "Call Back", label: "Call Back" },
+  { value: "No response", label: "No response" },
+  { value: "Hr select", label: "HR Select" },
+  { value: "Hr reject", label: "HR Reject" },
+  { value: "Ops select", label: "Ops Select" },
+  { value: "Ops reject", label: "Ops Reject" },
+  { value: "passed client final interview", label: "Passed client final interview" },
+  { value: "Failed client final interview", label: "Failed client final interview" },
+  { value: "Versant reject", label: "Versant Reject" },
+  { value: "Duplicate", label: "Duplicate" },
+  { value: "On hold", label: "On Hold" },
+  { value: "Sent to Client", label: "Sent to Client" },
+];
 
 interface Tech {
   name: string;
@@ -518,7 +544,7 @@ export function CandidateDetail({
                     <InlineEdit type="number" label="Notice Period (days)" fieldName="notice_period_days" value={c.notice_period_days} onSave={handleFieldSave} />
                     <InlineEdit type="text" label="Shift Timings" fieldName="shift_timings" value={c.shift_timings} onSave={handleFieldSave} />
                     <InlineEdit type="text" label="Career Gap" fieldName="career_gap_check" value={c.career_gap_check} onSave={handleFieldSave} />
-                    <InlineEdit type="text" label="General Status" fieldName="general_status" value={c.general_status} onSave={handleFieldSave} />
+                    <InlineEdit type="select" label="General Status" fieldName="general_status" value={c.general_status} options={STATUS_OPTIONS} onSave={handleFieldSave} />
                     <InlineEdit type="text" label="Source" fieldName="source_name" value={c.source_name} onSave={handleFieldSave} />
                   </SectionCard>
 
@@ -730,7 +756,7 @@ export function CandidateDetail({
                   <SectionCard>
                     <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
                       <div>
-                        <InlineEdit type="text" label="CNX Sourcing Status" fieldName="cnx_sourcing_status" value={c.cnx_sourcing_status} onSave={handleFieldSave} />
+                        <InlineEdit type="select" label="CNX Sourcing Status" fieldName="cnx_sourcing_status" value={c.cnx_sourcing_status} options={CNX_SOURCING_STATUS_OPTIONS} onSave={handleFieldSave} />
                         <InlineEdit type="url" label="CNX Form Screenshots" fieldName="cnx_form_screenshots" value={c.cnx_form_screenshots} onSave={handleFieldSave} />
                         <InlineEdit type="url" label="CNX AMCAT Screenshot" fieldName="cnx_amcat_screenshot" value={c.cnx_amcat_screenshot} onSave={handleFieldSave} />
                       </div>
