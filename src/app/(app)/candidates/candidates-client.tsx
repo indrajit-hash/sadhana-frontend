@@ -126,6 +126,8 @@ export function CandidatesClient({
   const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads
   const hasMoreRef = useRef(hasMore); // Track hasMore in a ref to avoid observer recreation
   hasMoreRef.current = hasMore;
+  const pageRef = useRef(page); // Track page in ref for stable loadMore callback
+  pageRef.current = page;
 
   // Build sourcer lookup for display
   const sourcerMap = new Map(sourcers.map((s) => [s.id, s.full_name || "Unknown"]));
@@ -415,14 +417,15 @@ export function CandidatesClient({
   const loadMore = useCallback(() => {
     if (isLoadingRef.current) return; // Guard against multiple calls
     isLoadingRef.current = true;
-    const next = page + 1;
+    const next = pageRef.current + 1;
     setPage(next);
+    pageRef.current = next; // Update ref immediately for subsequent calls
     if (parsedSearch) {
       fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, suitableForJrFilter, ctcMin, ctcMax, next, sortField, sortAsc);
     } else {
       fetchCandidates(query, stageFilters, sourcerFilters, suitableForJrFilter, ctcMin, ctcMax, next, sortField, sortAsc);
     }
-  }, [page, query, stageFilters, sourcerFilters, suitableForJrFilter, ctcMin, ctcMax, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters]);
+  }, [query, stageFilters, sourcerFilters, suitableForJrFilter, ctcMin, ctcMax, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters]);
 
   // Extended filter toggles
   const toggleSourcerFilter = useCallback(

@@ -103,6 +103,8 @@ export function JRsClient({
   const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads
   const hasMoreRef = useRef(hasMore); // Track hasMore in a ref to avoid observer recreation
   hasMoreRef.current = hasMore;
+  const pageRef = useRef(page); // Track page in ref for stable loadMore callback
+  pageRef.current = page;
 
   // Build status lookup for display
   const statusMap = new Map(statuses.map((s) => [s.id, s.status_name]));
@@ -287,8 +289,9 @@ export function JRsClient({
   const loadMore = useCallback(() => {
     if (isLoadingRef.current) return; // Guard against multiple calls
     isLoadingRef.current = true;
-    const next = page + 1;
+    const next = pageRef.current + 1;
     setPage(next);
+    pageRef.current = next; // Update ref immediately for subsequent calls
     fetchJRs(
       query,
       statusFilters,
@@ -300,7 +303,7 @@ export function JRsClient({
       sortField,
       sortAsc
     );
-  }, [page, query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]);
+  }, [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]);
 
   // Infinite scroll
   // IMPORTANT: We use refs (hasMoreRef, isLoadingRef) inside the callback to avoid
