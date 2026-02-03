@@ -100,6 +100,7 @@ export function JRsClient({
   const searchTimeout = useRef<NodeJS.Timeout>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads
 
   // Build status lookup for display
   const statusMap = new Map(statuses.map((s) => [s.id, s.status_name]));
@@ -164,6 +165,7 @@ export function JRsClient({
       }
       setHasMore(results.length === 100);
       setLoading(false);
+      isLoadingRef.current = false;
     },
     []
   );
@@ -281,6 +283,8 @@ export function JRsClient({
   }, [query, sortField, sortAsc, fetchJRs]);
 
   const loadMore = useCallback(() => {
+    if (isLoadingRef.current) return; // Guard against multiple calls
+    isLoadingRef.current = true;
     const next = page + 1;
     setPage(next);
     fetchJRs(

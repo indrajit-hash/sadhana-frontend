@@ -123,6 +123,7 @@ export function CandidatesClient({
   const searchTimeout = useRef<NodeJS.Timeout>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads
 
   // Build sourcer lookup for display
   const sourcerMap = new Map(sourcers.map((s) => [s.id, s.full_name || "Unknown"]));
@@ -256,6 +257,7 @@ export function CandidatesClient({
       }
       setHasMore(results.length === 100);
       setLoading(false);
+      isLoadingRef.current = false;
     },
     []
   );
@@ -315,6 +317,7 @@ export function CandidatesClient({
       }
       setHasMore(results.length === 100);
       setLoading(false);
+      isLoadingRef.current = false;
     },
     []
   );
@@ -408,6 +411,8 @@ export function CandidatesClient({
   );
 
   const loadMore = useCallback(() => {
+    if (isLoadingRef.current) return; // Guard against multiple calls
+    isLoadingRef.current = true;
     const next = page + 1;
     setPage(next);
     if (parsedSearch) {
