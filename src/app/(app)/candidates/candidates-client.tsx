@@ -108,6 +108,7 @@ export function CandidatesClient({
   const [sortAsc, setSortAsc] = useState(false);
   const searchTimeout = useRef<NodeJS.Timeout>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   const fetchWithFilters = useCallback(
     async (parsed: ParsedSearch, stages: PipelineStage[], pageNum: number, sort: SortField, asc: boolean) => {
@@ -357,7 +358,8 @@ export function CandidatesClient({
   // Infinite scroll: load more when sentinel comes into view
   useEffect(() => {
     const sentinel = loadMoreRef.current;
-    if (!sentinel) return;
+    const scrollContainer = scrollAreaRef.current?.querySelector('[data-radix-scroll-area-viewport]');
+    if (!sentinel || !scrollContainer) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -365,7 +367,10 @@ export function CandidatesClient({
           loadMore();
         }
       },
-      { rootMargin: "200px" } // Start loading 200px before reaching bottom
+      {
+        root: scrollContainer,
+        rootMargin: "200px"
+      }
     );
 
     observer.observe(sentinel);
@@ -613,7 +618,7 @@ export function CandidatesClient({
       </div>
 
       {/* Table */}
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1" ref={scrollAreaRef}>
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
