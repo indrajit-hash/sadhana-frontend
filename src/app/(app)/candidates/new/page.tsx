@@ -15,7 +15,7 @@ const supabase = createClient();
 
 export default function NewCandidatePage() {
   const router = useRouter();
-  const { organizationId } = useAuth();
+  const auth = useAuth();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     full_name: "",
@@ -25,6 +25,8 @@ export default function NewCandidatePage() {
     country_of_residence: "",
     years_experience: "",
     current_ctc_lpa: "",
+    expected_ctc_lpa: "",
+    notice_period_days: "",
     tech_stack: "",
     linkedin_url: "",
     highest_qualification: "",
@@ -43,9 +45,7 @@ export default function NewCandidatePage() {
   const set = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
-  const handleResumeSelect = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleResumeSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -61,33 +61,9 @@ export default function NewCandidatePage() {
     }
 
     setResumeFile(file);
-    setExtractionStatus("extracting");
+    setExtractionStatus("idle"); // Just store the file, don't extract yet
     setExtractionError("");
     setResumeText("");
-
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const res = await fetch("/api/resume/extract", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Extraction failed");
-      }
-
-      const { text } = await res.json();
-      setResumeText(text);
-      setExtractionStatus("done");
-      toast.success("Resume text extracted");
-    } catch (err: any) {
-      setExtractionStatus("error");
-      setExtractionError(err.message || "Failed to extract text");
-      toast.error(err.message || "Failed to extract text from resume");
-    }
   };
 
   const clearResume = () => {
@@ -106,7 +82,7 @@ export default function NewCandidatePage() {
     setLoading(true);
 
     const payload: any = {
-      organization_id: organizationId,
+      organization_id: auth.organizationId,
       full_name: form.full_name.trim(),
       email: form.email.trim() || null,
       phone: form.phone.trim() || null,
@@ -117,6 +93,12 @@ export default function NewCandidatePage() {
         : null,
       current_ctc_lpa: form.current_ctc_lpa
         ? parseFloat(form.current_ctc_lpa)
+        : null,
+      expected_ctc_lpa: form.expected_ctc_lpa
+        ? parseFloat(form.expected_ctc_lpa)
+        : null,
+      notice_period_days: form.notice_period_days
+        ? parseInt(form.notice_period_days)
         : null,
       tech_stack: form.tech_stack.trim() || null,
       linkedin_url: form.linkedin_url.trim() || null,
@@ -141,8 +123,17 @@ export default function NewCandidatePage() {
 
     const candidateId = data.id;
 
-    // Step 2: Upload resume + save extracted text if provided
-    if (resumeFile && resumeText) {
+    // Log creation activity
+    await supabase.from("activity_log").insert({
+      organization_id: auth.organizationId,
+      entity_type: "candidate",
+      entity_id: candidateId,
+      event_type: "created",
+      actor_id: auth.id ?? null,
+    });
+
+    // Step 2: Upload resume if provided
+    if (resumeFile) {
       try {
         const sanitizedName = resumeFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const filePath = `${candidateId}/${Date.now()}-${sanitizedName}`;
@@ -159,11 +150,28 @@ export default function NewCandidatePage() {
 
         await supabase
           .from("candidates")
-          .update({
-            resume_url: urlData.publicUrl,
-            resume_text: resumeText,
-          })
+          .update({ resume_url: urlData.publicUrl })
           .eq("id", candidateId);
+
+        // Step 3: Extract text in background (non-blocking)
+        const extractFormData = new FormData();
+        extractFormData.append("file", resumeFile);
+        fetch("/api/resume/extract", {
+          method: "POST",
+          body: extractFormData,
+        })
+          .then((res) => res.json())
+          .then(({ text }) => {
+            if (text) {
+              supabase
+                .from("candidates")
+                .update({ resume_text: text })
+                .eq("id", candidateId);
+            }
+          })
+          .catch(() => {
+            // Extraction failed silently - user can trigger manually later
+          });
       } catch (err: any) {
         console.error("Resume upload error:", err);
         toast.error(
@@ -314,6 +322,31 @@ export default function NewCandidatePage() {
               </div>
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">
+                  Expected CTC (LPA)
+                </label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={form.expected_ctc_lpa}
+                  onChange={(e) => set("expected_ctc_lpa", e.target.value)}
+                  placeholder="15"
+                  className="h-9 bg-secondary/30"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">
+                  Notice Period (days)
+                </label>
+                <Input
+                  type="number"
+                  value={form.notice_period_days}
+                  onChange={(e) => set("notice_period_days", e.target.value)}
+                  placeholder="30"
+                  className="h-9 bg-secondary/30"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground mb-1 block">
                   Highest Qualification
                 </label>
                 <Input
@@ -371,22 +404,9 @@ export default function NewCandidatePage() {
                     <span className="text-xs text-muted-foreground shrink-0">
                       ({(resumeFile.size / 1024).toFixed(0)} KB)
                     </span>
-                    {extractionStatus === "extracting" && (
-                      <span className="flex items-center gap-1 text-xs text-amber-400 shrink-0">
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        Extracting text...
-                      </span>
-                    )}
-                    {extractionStatus === "done" && (
-                      <span className="text-xs text-green-400 shrink-0">
-                        Text extracted
-                      </span>
-                    )}
-                    {extractionStatus === "error" && (
-                      <span className="text-xs text-red-400 shrink-0">
-                        {extractionError}
-                      </span>
-                    )}
+                    <span className="text-xs text-green-400 shrink-0">
+                      Ready to upload
+                    </span>
                     <Button
                       type="button"
                       variant="ghost"
@@ -433,7 +453,7 @@ export default function NewCandidatePage() {
             </Button>
             <Button
               type="submit"
-              disabled={loading || extractionStatus === "extracting"}
+              disabled={loading}
             >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Create Candidate

@@ -24,6 +24,7 @@ import { getStageForStatus, getStageName } from "@/lib/types";
 import type { JobRequisition, JRLookupData, PipelineStage } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
+import { ActivityTimeline, type ActivityLogEntry } from "@/components/activity-timeline";
 
 const supabase = createClient();
 
@@ -56,10 +57,12 @@ function SectionCard({ children, className }: { children: React.ReactNode; class
 export function JRDetail({
   jr: initialJr,
   taggedCandidates,
+  activities,
   lookups,
 }: {
   jr: JobRequisition;
   taggedCandidates: any[];
+  activities: ActivityLogEntry[];
   lookups: JRLookupData;
 }) {
   const [jr, setJr] = useState<JobRequisition>(initialJr);
@@ -508,6 +511,12 @@ export function JRDetail({
                   />
                 </SectionCard>
               </div>
+
+              {/* Activity Timeline */}
+              <ActivityTimeline
+                activities={activities}
+                entityType="job_requisition"
+              />
 
               {/* ── Metadata (read-only) ── */}
               <div className="flex gap-6 text-xs text-muted-foreground pt-2">

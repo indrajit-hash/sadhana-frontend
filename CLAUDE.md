@@ -191,3 +191,22 @@ LLM_MODEL            # google/gemma-3-27b-it
 - All colors in `src/app/globals.css` using oklch
 - Pipeline stage colors in `STAGE_COLORS` in the client components
 - Do not modify `src/components/ui/` files directly — they are shadcn/ui primitives
+
+## Testing
+
+### Playwright Testing (Required)
+
+**After making UI changes, always test with Playwright against the deployed app:**
+
+1. Navigate to `https://app.airful.work` using `mcp__playwright__browser_navigate`
+2. Take screenshots of affected areas using `mcp__playwright__browser_take_screenshot`
+3. Test interactive elements (dropdowns, toggles, forms) using `mcp__playwright__browser_click`
+4. Use `mcp__playwright__browser_snapshot` to inspect accessibility tree for element refs
+
+**When to test:**
+- After modifying any component in `src/components/ui/`
+- After changes to detail pages (candidate-detail.tsx, jr-detail.tsx)
+- After form changes (new candidate, new JR pages)
+- Before marking UI-related tasks as complete
+
+**Note:** Local changes must be deployed to see them on app.airful.work. Test against production to verify the current state, and re-test after deployment to confirm fixes.

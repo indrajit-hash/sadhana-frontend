@@ -2,14 +2,15 @@ import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { CandidateDetail } from "./candidate-detail";
 import type { CandidateLookupData, Interview } from "@/lib/types";
+import type { ActivityLogEntry } from "@/components/activity-timeline";
 
 export const dynamic = "force-dynamic";
 
 async function getCandidate(id: string) {
   const supabase = await createClient();
 
-  // Fetch candidate + technologies + interviews + lookup tables in parallel
-  const [candidateRes, techRes, interviewsRes, teamRes, jrRes] = await Promise.all([
+  // Fetch candidate + technologies + interviews + activity + lookup tables in parallel
+  const [candidateRes, techRes, interviewsRes, activityRes, teamRes, jrRes] = await Promise.all([
     supabase.from("candidates").select("*").eq("id", id).single(),
     supabase
       .from("candidate_technologies")
@@ -20,6 +21,12 @@ async function getCandidate(id: string) {
       .select("*")
       .eq("candidate_id", id)
       .order("interview_date", { ascending: false, nullsFirst: false }),
+    supabase
+      .from("activity_log")
+      .select("*, actor:profiles!actor_id(full_name, email)")
+      .eq("entity_type", "candidate")
+      .eq("entity_id", id)
+      .order("created_at", { ascending: false }),
     supabase.from("team_members").select("id, first_name, last_name").order("first_name"),
     supabase.from("job_requisitions").select("id, jr_number, position_name_text").order("jr_number"),
   ]);
@@ -45,6 +52,7 @@ async function getCandidate(id: string) {
         category: t.technologies?.category || null,
       })) || [],
     interviews: (interviewsRes.data as Interview[]) || [],
+    activities: (activityRes.data as ActivityLogEntry[]) || [],
     lookups,
   };
 }
@@ -64,6 +72,7 @@ export default async function CandidateDetailPage({
       candidate={result.candidate}
       technologies={result.technologies}
       interviews={result.interviews}
+      activities={result.activities}
       lookups={result.lookups}
     />
   );

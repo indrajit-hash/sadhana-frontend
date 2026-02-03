@@ -15,7 +15,7 @@ const supabase = createClient();
 
 export default function NewJRPage() {
   const router = useRouter();
-  const { organizationId } = useAuth();
+  const auth = useAuth();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     jr_number: "",
@@ -44,7 +44,7 @@ export default function NewJRPage() {
     setLoading(true);
 
     const payload: any = {
-      organization_id: organizationId,
+      organization_id: auth.organizationId,
       jr_number: form.jr_number.trim() || null,
       position_name_text: form.position_name_text.trim(),
       min_years_exp: form.min_years_exp
@@ -75,6 +75,15 @@ export default function NewJRPage() {
       toast.error(`Failed to create JR: ${error.message}`);
       return;
     }
+
+    // Log creation activity
+    await supabase.from("activity_log").insert({
+      organization_id: auth.organizationId,
+      entity_type: "job_requisition",
+      entity_id: data.id,
+      event_type: "created",
+      actor_id: auth.id ?? null,
+    });
 
     toast.success("Requisition created");
     router.push(`/jrs/${data.id}`);

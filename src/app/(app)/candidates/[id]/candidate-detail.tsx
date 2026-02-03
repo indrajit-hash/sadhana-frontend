@@ -41,6 +41,7 @@ import type { Candidate, CandidateLookupData, PipelineStage, Interview, Intervie
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
+import { ActivityTimeline, type ActivityLogEntry } from "@/components/activity-timeline";
 
 const supabase = createClient();
 
@@ -122,15 +123,18 @@ export function CandidateDetail({
   candidate: initialCandidate,
   technologies,
   interviews: initialInterviews,
+  activities: initialActivities,
   lookups,
 }: {
   candidate: Candidate;
   technologies: Tech[];
   interviews: Interview[];
+  activities: ActivityLogEntry[];
   lookups: CandidateLookupData;
 }) {
   const [c, setC] = useState<Candidate>(initialCandidate);
   const [interviews, setInterviews] = useState<Interview[]>(initialInterviews);
+  const [activities, setActivities] = useState<ActivityLogEntry[]>(initialActivities);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingInterview, setEditingInterview] = useState<Interview | null>(null);
   const [formData, setFormData] = useState<Omit<Interview, "id" | "created_at" | "updated_at">>(
@@ -209,6 +213,18 @@ export function CandidateDetail({
       }
       setInterviews((prev) => prev.map((iv) => (iv.id === editingInterview.id ? data : iv)));
       toast.success("Interview updated");
+      // Log activity and update local state
+      const { data: activityData } = await supabase.from("activity_log").insert({
+        organization_id: c.organization_id,
+        entity_type: "candidate",
+        entity_id: c.id,
+        event_type: "interview_updated",
+        new_value: `${INTERVIEW_TYPE_LABELS[formData.interview_type as InterviewType] || formData.interview_type}${formData.interview_date ? ` - ${formData.interview_date}` : ""}`,
+        actor_id: auth.id ?? null,
+      }).select("*, actor:profiles!actor_id(full_name, email)").single();
+      if (activityData) {
+        setActivities((prev) => [activityData as ActivityLogEntry, ...prev]);
+      }
     } else {
       const { error, data } = await supabase
         .from("interviews")
@@ -222,6 +238,18 @@ export function CandidateDetail({
       }
       setInterviews((prev) => [data, ...prev]);
       toast.success("Interview added");
+      // Log activity and update local state
+      const { data: activityData } = await supabase.from("activity_log").insert({
+        organization_id: c.organization_id,
+        entity_type: "candidate",
+        entity_id: c.id,
+        event_type: "interview_added",
+        new_value: `${INTERVIEW_TYPE_LABELS[formData.interview_type as InterviewType] || formData.interview_type}${formData.interview_date ? ` - ${formData.interview_date}` : ""}`,
+        actor_id: auth.id ?? null,
+      }).select("*, actor:profiles!actor_id(full_name, email)").single();
+      if (activityData) {
+        setActivities((prev) => [activityData as ActivityLogEntry, ...prev]);
+      }
     }
     setSaving(false);
     setDialogOpen(false);
@@ -596,6 +624,13 @@ export function CandidateDetail({
                   </SectionCard>
                 </div>
               )}
+
+              {/* Activity Timeline */}
+              <ActivityTimeline
+                activities={activities}
+                entityType="candidate"
+                className="mt-6"
+              />
 
               {/* Metadata */}
               <div className="mt-6 flex items-center gap-6 text-xs text-muted-foreground">

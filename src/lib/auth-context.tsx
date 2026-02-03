@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 
 export interface AuthUser {
+  id: string;
   email: string;
   displayName: string;
   organizationId: string | null;

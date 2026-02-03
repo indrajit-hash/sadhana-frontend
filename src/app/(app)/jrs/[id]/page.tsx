@@ -2,15 +2,22 @@ import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { JRDetail } from "./jr-detail";
 import type { JRLookupData } from "@/lib/types";
+import type { ActivityLogEntry } from "@/components/activity-timeline";
 
 export const dynamic = "force-dynamic";
 
 async function getJR(id: string) {
   const supabase = await createClient();
 
-  // Fetch JR + lookup tables in parallel
-  const [jrRes, statusesRes, clientsRes, eucRes, teamRes] = await Promise.all([
+  // Fetch JR + activity + lookup tables in parallel
+  const [jrRes, activityRes, statusesRes, clientsRes, eucRes, teamRes] = await Promise.all([
     supabase.from("job_requisitions").select("*").eq("id", id).single(),
+    supabase
+      .from("activity_log")
+      .select("*, actor:profiles!actor_id(full_name, email)")
+      .eq("entity_type", "job_requisition")
+      .eq("entity_id", id)
+      .order("created_at", { ascending: false }),
     supabase.from("demand_status_definitions").select("id, status_name").order("sort_order"),
     supabase.from("clients").select("id, name").order("name"),
     supabase.from("end_user_clients").select("id, name").order("name"),
@@ -41,7 +48,12 @@ async function getJR(id: string) {
     teamMembers: (teamRes.data ?? []).map((t: any) => ({ value: t.id, label: `${t.first_name || ""} ${t.last_name || ""}`.trim() })),
   };
 
-  return { jr, taggedCandidates, lookups };
+  return {
+    jr,
+    taggedCandidates,
+    activities: (activityRes.data as ActivityLogEntry[]) || [],
+    lookups,
+  };
 }
 
 export default async function JRDetailPage({
@@ -57,6 +69,7 @@ export default async function JRDetailPage({
     <JRDetail
       jr={result.jr}
       taggedCandidates={result.taggedCandidates}
+      activities={result.activities}
       lookups={result.lookups}
     />
   );

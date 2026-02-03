@@ -54,6 +54,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     "User";
 
   const authUser = {
+    id: user.id,
     email: user.email || "",
     displayName,
     organizationId,

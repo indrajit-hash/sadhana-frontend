@@ -163,10 +163,10 @@ export function InlineEdit(props: InlineEditProps) {
             setSaving(false);
           }}
           className={cn(
-            "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+            "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             "disabled:cursor-not-allowed disabled:opacity-50",
-            value ? "bg-primary" : "bg-muted"
+            value ? "bg-primary border-primary" : "bg-muted/50 border-border"
           )}
         >
           {saving ? (
@@ -174,8 +174,8 @@ export function InlineEdit(props: InlineEditProps) {
           ) : (
             <span
               className={cn(
-                "pointer-events-none block h-4 w-4 rounded-full bg-background shadow-sm transition-transform",
-                value ? "translate-x-4" : "translate-x-0.5"
+                "pointer-events-none block h-4 w-4 rounded-full shadow-sm transition-transform",
+                value ? "bg-primary-foreground translate-x-4" : "bg-foreground/70 translate-x-0.5"
               )}
             />
           )}
@@ -194,10 +194,10 @@ export function InlineEdit(props: InlineEditProps) {
           <p className="text-sm text-foreground">{displayValue}</p>
         ) : (
           <Select
-            value={selectValue}
+            value={selectValue || "__not_set__"}
             onValueChange={async (newValue) => {
               setSaving(true);
-              await onSave(fieldName, newValue || null);
+              await onSave(fieldName, newValue === "__not_set__" ? null : newValue);
               setSaving(false);
             }}
             disabled={saving}
@@ -210,6 +210,9 @@ export function InlineEdit(props: InlineEditProps) {
               )}
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="__not_set__" className="text-muted-foreground">
+                Not set
+              </SelectItem>
               {(props as SelectProps).options.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
                   {opt.label}
