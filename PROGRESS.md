@@ -442,3 +442,60 @@ Candidates page fetches:
 2. Add "Tag to JR" action from candidate detail
 3. Consider adding tech stack multi-select filter for candidates
 4. Phase 2: Analytics dashboard, email outreach
+
+---
+
+## Session 8b — 2026-02-03 (Bug Fix)
+
+### Context
+Infinite scroll was loading all data on page mount (~6500 candidates immediately) instead of waiting for user scroll.
+
+### Root Cause Analysis
+Three separate issues combined to break infinite scroll:
+
+1. **Observer recreation loop** — Having `loading` state in useEffect dependencies caused the IntersectionObserver to be recreated after every fetch completion. Each new observer immediately fired if the sentinel was visible, triggering another load.
+
+2. **Stale page closure** — `loadMore` callback depended on `page` state, causing the useEffect to re-run and create new observers on every pagination. The observer would fire immediately with stale closure values.
+
+3. **CSS flexbox constraint issue** — The ScrollArea had `flex-1` but no `min-h-0`. Flex items default to `min-height: auto`, preventing them from shrinking below content size. This caused the scroll container to expand to full content height (12784px) instead of being constrained to viewport (819px). Without actual overflow, IntersectionObserver couldn't detect scroll position changes.
+
+### Fix Applied
+```tsx
+// 1. Use refs instead of state in observer callback
+const hasMoreRef = useRef(hasMore);
+hasMoreRef.current = hasMore;
+const pageRef = useRef(page);
+pageRef.current = page;
+
+// 2. Remove loading/hasMore/page from useEffect dependencies
+useEffect(() => {
+  const observer = new IntersectionObserver((entries) => {
+    if (entries[0].isIntersecting && hasMoreRef.current && !isLoadingRef.current) {
+      loadMore();
+    }
+  }, { root: scrollContainer, rootMargin: "200px" });
+  // ...
+}, [loadMore]); // Only loadMore, not loading/hasMore
+
+// 3. Add min-h-0 to ScrollArea
+<ScrollArea className="flex-1 min-h-0" ref={scrollAreaRef}>
+```
+
+### Verification (Playwright)
+```
+Initial load: 100 candidates (was 6500)
+After scroll 1: 200 candidates
+After scroll 2: 300 candidates
+Scroll container: 819px viewport, 6516px content (can scroll: true)
+```
+
+### Modified Files
+```
+src/app/(app)/candidates/candidates-client.tsx — refs, min-h-0
+src/app/(app)/jrs/jrs-client.tsx — same pattern
+```
+
+### Key Learnings
+- **Flexbox + scroll:** Always add `min-h-0` (or `overflow: hidden`) to flex containers that need to scroll
+- **IntersectionObserver + React:** Use refs for values checked in callbacks to avoid observer recreation
+- **Debugging scroll issues:** Check if `clientHeight === scrollHeight` — if equal, there's no scrolling happening
