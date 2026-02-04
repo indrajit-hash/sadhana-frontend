@@ -4,6 +4,7 @@ import { CandidateDetail } from "./candidate-detail";
 import type { CandidateLookupData, Interview } from "@/lib/types";
 import type { ActivityLogEntry } from "@/components/activity-timeline";
 import type { EmailTemplate, CandidateCommunication } from "@/lib/outreach-types";
+import type { AIMatchResult } from "@/lib/ai-match-types";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ async function getCandidate(id: string) {
   const supabase = await createClient();
 
   // Fetch candidate + technologies + interviews + activity + lookup tables in parallel
-  const [candidateRes, techRes, interviewsRes, activityRes, teamRes, jrRes, commsRes, templatesRes] = await Promise.all([
+  const [candidateRes, techRes, interviewsRes, activityRes, teamRes, jrRes, commsRes, templatesRes, matchRes] = await Promise.all([
     supabase.from("candidates").select("*").eq("id", id).single(),
     supabase
       .from("candidate_technologies")
@@ -40,6 +41,11 @@ async function getCandidate(id: string) {
       .select("*")
       .order("category")
       .order("name"),
+    supabase
+      .from("ai_match_results")
+      .select("*, job_requisitions(jr_number, position_name_text)")
+      .eq("candidate_id", id)
+      .order("overall_score", { ascending: false }),
   ]);
 
   if (candidateRes.error || !candidateRes.data) return null;
@@ -67,6 +73,16 @@ async function getCandidate(id: string) {
     lookups,
     communications: (commsRes.data as CandidateCommunication[]) || [],
     templates: (templatesRes.data as EmailTemplate[]) || [],
+    matchResults: (matchRes.data || []).map((m: any) => ({
+      ...m,
+      jr_number: m.job_requisitions?.jr_number || null,
+      position_name: m.job_requisitions?.position_name_text || null,
+    })) as AIMatchResult[],
+    availableJRs: (jrRes.data ?? []).map((j: any) => ({
+      id: j.id,
+      jr_number: j.jr_number,
+      position_name: j.position_name_text,
+    })),
   };
 }
 
@@ -89,6 +105,8 @@ export default async function CandidateDetailPage({
       lookups={result.lookups}
       communications={result.communications}
       templates={result.templates}
+      matchResults={result.matchResults}
+      availableJRs={result.availableJRs}
     />
   );
 }

@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, UserPlus, RefreshCw, FileText, MessageSquare, Upload, Clock, Send } from "lucide-react";
+import { ChevronDown, ChevronUp, UserPlus, RefreshCw, FileText, MessageSquare, Upload, Clock, Send, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export interface ActivityLogEntry {
   id: string;
   entity_type: "candidate" | "job_requisition";
   entity_id: string;
-  event_type: "created" | "status_changed" | "field_changed" | "interview_added" | "interview_updated" | "resume_uploaded" | "email_sent";
+  event_type: "created" | "status_changed" | "field_changed" | "interview_added" | "interview_updated" | "resume_uploaded" | "email_sent" | "ai_matched";
   field_name: string | null;
   old_value: string | null;
   new_value: string | null;
@@ -34,6 +34,7 @@ const EVENT_ICONS: Record<ActivityLogEntry["event_type"], React.ElementType> = {
   interview_updated: MessageSquare,
   resume_uploaded: Upload,
   email_sent: Send,
+  ai_matched: Sparkles,
 };
 
 const EVENT_COLORS: Record<ActivityLogEntry["event_type"], string> = {
@@ -44,6 +45,7 @@ const EVENT_COLORS: Record<ActivityLogEntry["event_type"], string> = {
   interview_updated: "text-purple-400",
   resume_uploaded: "text-amber-400",
   email_sent: "text-teal-400",
+  ai_matched: "text-indigo-400",
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -115,6 +117,8 @@ function getEventDescription(activity: ActivityLogEntry, entityType: "candidate"
       return "Resume uploaded";
     case "email_sent":
       return `Email sent${activity.new_value ? `: ${activity.new_value}` : ""}`;
+    case "ai_matched":
+      return `AI match scored${activity.new_value ? `: ${activity.new_value}` : ""}`;
     default:
       return "Activity recorded";
   }

@@ -1,43 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
 
 async function extractPdfText(buffer: Buffer): Promise<string> {
-  const PDFParser = (await import("pdf2json")).default;
-  
-  return new Promise((resolve, reject) => {
-    const pdfParser = new PDFParser();
-    
-    pdfParser.on("pdfParser_dataError", (errData: any) => {
-      reject(new Error(errData.parserError || "PDF parsing failed"));
-    });
-    
-    pdfParser.on("pdfParser_dataReady", (pdfData: any) => {
-      let text = "";
-      if (pdfData.Pages) {
-        for (const page of pdfData.Pages) {
-          if (page.Texts) {
-            for (const textItem of page.Texts) {
-              if (textItem.R) {
-                for (const r of textItem.R) {
-                  if (r.T) {
-                    try {
-                      text += decodeURIComponent(r.T) + " ";
-                    } catch {
-                      // If decode fails, use raw text
-                      text += r.T + " ";
-                    }
-                  }
-                }
-              }
-            }
-          }
-          text += "\n";
-        }
+  const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
+
+  const data = new Uint8Array(buffer);
+  const doc = await pdfjsLib.getDocument({ data, useSystemFonts: true }).promise;
+
+  const pages: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+
+    // Reconstruct text with spacing using transform positions
+    let lastY: number | null = null;
+    let lastEndX = 0;
+    let line = "";
+
+    for (const item of content.items) {
+      if (!("str" in item)) continue;
+      const tx = (item as any).transform;
+      const x = tx ? tx[4] : 0;
+      const y = tx ? tx[5] : 0;
+      const width = (item as any).width || 0;
+
+      if (lastY !== null && Math.abs(y - lastY) > 2) {
+        // New line detected (Y position changed)
+        pages.push(line.trimEnd());
+        line = item.str;
+      } else if (lastY !== null && x > lastEndX + 2) {
+        // Gap between items on the same line → insert space
+        line += " " + item.str;
+      } else {
+        line += item.str;
       }
-      resolve(text);
-    });
-    
-    pdfParser.parseBuffer(buffer);
-  });
+      lastY = y;
+      lastEndX = x + width;
+    }
+    if (line) pages.push(line.trimEnd());
+    pages.push(""); // page break
+  }
+
+  return pages.join("\n");
 }
 
 export async function POST(request: NextRequest) {

@@ -148,6 +148,7 @@ export interface JobRequisition {
   foundit_post_link: string | null;
   share_with_partners: boolean | null;
   published_on_website: boolean | null;
+  match_weights: Record<string, number> | null;
   // Dates
   target_closure_date: string | null;
   actual_closure_date: string | null;

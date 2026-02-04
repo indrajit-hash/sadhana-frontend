@@ -6,6 +6,11 @@ import {
   ArrowLeft,
   Users,
   Target,
+  Sparkles,
+  Loader2,
+  RotateCcw,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +30,10 @@ import type { JobRequisition, JRLookupData, PipelineStage } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { ActivityTimeline, type ActivityLogEntry } from "@/components/activity-timeline";
+import type { AIMatchResult, MatchWeights } from "@/lib/ai-match-types";
+import { scoreColor, DEFAULT_MATCH_WEIGHTS } from "@/lib/ai-match-types";
+import { useAuth } from "@/lib/auth-context";
+import { Input } from "@/components/ui/input";
 
 const supabase = createClient();
 
@@ -59,13 +68,23 @@ export function JRDetail({
   taggedCandidates,
   activities,
   lookups,
+  matchResults: initialMatchResults = [],
 }: {
   jr: JobRequisition;
   taggedCandidates: any[];
   activities: ActivityLogEntry[];
   lookups: JRLookupData;
+  matchResults?: AIMatchResult[];
 }) {
   const [jr, setJr] = useState<JobRequisition>(initialJr);
+  const [matchResults, setMatchResults] = useState<AIMatchResult[]>(initialMatchResults);
+  const [batchScoring, setBatchScoring] = useState(false);
+  const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
+  const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
+  const [weights, setWeights] = useState<MatchWeights>(
+    (jr.match_weights as unknown as MatchWeights) || DEFAULT_MATCH_WEIGHTS
+  );
+  const auth = useAuth();
 
   const handleFieldSave = async (
     fieldName: string,
@@ -137,6 +156,12 @@ export function JRDetail({
                 className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-0 pb-3"
               >
                 Candidates ({taggedCandidates.length})
+              </TabsTrigger>
+              <TabsTrigger
+                value="ai-rankings"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-0 pb-3"
+              >
+                AI Rankings {matchResults.length > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] px-1.5">{matchResults.length}</Badge>}
               </TabsTrigger>
             </TabsList>
 
@@ -609,6 +634,229 @@ export function JRDetail({
                   <p className="text-sm">No candidates tagged to this JR</p>
                   <p className="text-xs mt-1">
                     Tag candidates from the candidates page
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+
+            {/* ── AI Rankings Tab ── */}
+            <TabsContent value="ai-rankings" className="mt-6 space-y-6">
+              {/* Actions */}
+              <div className="flex items-center justify-between">
+                <Button
+                  size="sm"
+                  disabled={batchScoring || taggedCandidates.length === 0}
+                  onClick={async () => {
+                    setBatchScoring(true);
+                    const total = taggedCandidates.length;
+                    setBatchProgress({ current: 0, total });
+                    const newResults: AIMatchResult[] = [...matchResults];
+
+                    for (let i = 0; i < total; i++) {
+                      setBatchProgress({ current: i + 1, total });
+                      try {
+                        const res = await fetch("/api/match/score", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            candidateId: taggedCandidates[i].id,
+                            jobRequisitionId: jr.id,
+                            organizationId: jr.organization_id,
+                            scoredBy: auth.id,
+                          }),
+                        });
+                        const result = await res.json();
+                        if (res.ok && result.match) {
+                          const match: AIMatchResult = {
+                            ...result.match,
+                            candidate_name: taggedCandidates[i].full_name || taggedCandidates[i].first_name || taggedCandidates[i].email || "Unknown",
+                          };
+                          const existingIdx = newResults.findIndex(
+                            (m) => m.candidate_id === match.candidate_id
+                          );
+                          if (existingIdx >= 0) {
+                            newResults[existingIdx] = match;
+                          } else {
+                            newResults.push(match);
+                          }
+                        }
+                      } catch {
+                        // Continue with next candidate on failure
+                      }
+                      // Rate limit: wait 1 second between calls
+                      if (i < total - 1) {
+                        await new Promise((r) => setTimeout(r, 1000));
+                      }
+                    }
+
+                    newResults.sort((a, b) => b.overall_score - a.overall_score);
+                    setMatchResults(newResults);
+                    setBatchScoring(false);
+                    toast.success(`Scored ${total} candidates`);
+                  }}
+                >
+                  {batchScoring ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Scoring {batchProgress.current}/{batchProgress.total}...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                      Score All Tagged ({taggedCandidates.length})
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {/* Match Weights Editor */}
+              <div className="rounded-lg border border-border bg-card p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Match Weights
+                  </h4>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 text-[10px] px-2"
+                    onClick={async () => {
+                      setWeights(DEFAULT_MATCH_WEIGHTS);
+                      await supabase
+                        .from("job_requisitions")
+                        .update({ match_weights: DEFAULT_MATCH_WEIGHTS as unknown as Record<string, number> })
+                        .eq("id", jr.id);
+                      setJr((prev) => ({ ...prev, match_weights: DEFAULT_MATCH_WEIGHTS as unknown as Record<string, number> }));
+                      toast.success("Weights reset to defaults");
+                    }}
+                  >
+                    <RotateCcw className="mr-1 h-2.5 w-2.5" />
+                    Reset
+                  </Button>
+                </div>
+                <div className="grid grid-cols-4 gap-4">
+                  {(["tech", "experience", "location", "skills"] as const).map((key) => (
+                    <div key={key}>
+                      <label className="text-[10px] text-muted-foreground capitalize block mb-1">{key}</label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        className="h-8 text-sm"
+                        value={weights[key]}
+                        onChange={(e) => {
+                          const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                          const updated = { ...weights, [key]: val };
+                          setWeights(updated);
+                        }}
+                        onBlur={async () => {
+                          await supabase
+                            .from("job_requisitions")
+                            .update({ match_weights: weights as unknown as Record<string, number> })
+                            .eq("id", jr.id);
+                          setJr((prev) => ({ ...prev, match_weights: weights as unknown as Record<string, number> }));
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Ranked Candidates Table */}
+              {matchResults.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-[50px]">#</TableHead>
+                      <TableHead>Candidate</TableHead>
+                      <TableHead className="w-[90px] text-center">Overall</TableHead>
+                      <TableHead className="w-[70px] text-center">Tech</TableHead>
+                      <TableHead className="w-[70px] text-center">Exp</TableHead>
+                      <TableHead className="w-[70px] text-center">Loc</TableHead>
+                      <TableHead className="w-[70px] text-center">Skills</TableHead>
+                      <TableHead className="w-[40px]" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {matchResults.map((m, idx) => (
+                      <>
+                        <TableRow key={m.id} className="group">
+                          <TableCell className="text-sm text-muted-foreground">{idx + 1}</TableCell>
+                          <TableCell>
+                            <Link
+                              href={`/candidates/${m.candidate_id}`}
+                              className="text-sm font-medium hover:underline"
+                            >
+                              {m.candidate_name || "Unknown"}
+                            </Link>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="outline" className={`text-xs ${scoreColor(m.overall_score)}`}>
+                              {m.overall_score}%
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center text-xs text-muted-foreground">{m.tech_score ?? "—"}</TableCell>
+                          <TableCell className="text-center text-xs text-muted-foreground">{m.experience_score ?? "—"}</TableCell>
+                          <TableCell className="text-center text-xs text-muted-foreground">{m.location_score ?? "—"}</TableCell>
+                          <TableCell className="text-center text-xs text-muted-foreground">{m.skills_score ?? "—"}</TableCell>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={() => setExpandedMatchId(expandedMatchId === m.id ? null : m.id)}
+                            >
+                              {expandedMatchId === m.id ? (
+                                <ChevronUp className="h-3 w-3" />
+                              ) : (
+                                <ChevronDown className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                        {expandedMatchId === m.id && (
+                          <TableRow key={`${m.id}-detail`}>
+                            <TableCell colSpan={8} className="bg-muted/30 px-6 py-3">
+                              {m.reasoning && (
+                                <p className="text-xs text-muted-foreground mb-2">{m.reasoning}</p>
+                              )}
+                              <div className="grid grid-cols-2 gap-4">
+                                {m.strengths?.length > 0 && (
+                                  <div>
+                                    <p className="text-[10px] font-medium text-green-400 mb-1">Strengths</p>
+                                    <ul className="space-y-0.5">
+                                      {m.strengths.map((s, i) => (
+                                        <li key={i} className="text-xs text-muted-foreground">+ {s}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                                {m.gaps?.length > 0 && (
+                                  <div>
+                                    <p className="text-[10px] font-medium text-red-400 mb-1">Gaps</p>
+                                    <ul className="space-y-0.5">
+                                      {m.gaps.map((g, i) => (
+                                        <li key={i} className="text-xs text-muted-foreground">− {g}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-muted-foreground/60 mt-2">
+                                Scored {new Date(m.scored_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                              </p>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground border border-dashed border-border rounded-lg">
+                  <Sparkles className="mb-3 h-8 w-8 text-muted-foreground/40" />
+                  <p className="text-sm">No AI rankings yet</p>
+                  <p className="text-xs mt-1 text-muted-foreground/60">
+                    Click "Score All Tagged" to rank candidates against this JR
                   </p>
                 </div>
               )}

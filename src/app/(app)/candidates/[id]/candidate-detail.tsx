@@ -49,6 +49,8 @@ import { ActivityTimeline, type ActivityLogEntry } from "@/components/activity-t
 import { OutreachModal } from "@/components/outreach-modal";
 import type { EmailTemplate, CandidateCommunication } from "@/lib/outreach-types";
 import { OUTREACH_STATUS_COLORS, OUTREACH_STATUS_OPTIONS } from "@/lib/outreach-types";
+import type { AIMatchResult } from "@/lib/ai-match-types";
+import { scoreColor } from "@/lib/ai-match-types";
 
 const supabase = createClient();
 
@@ -160,6 +162,8 @@ export function CandidateDetail({
   lookups,
   communications: initialCommunications = [],
   templates = [],
+  matchResults: initialMatchResults = [],
+  availableJRs = [],
 }: {
   candidate: Candidate;
   technologies: Tech[];
@@ -168,6 +172,8 @@ export function CandidateDetail({
   lookups: CandidateLookupData;
   communications?: CandidateCommunication[];
   templates?: EmailTemplate[];
+  matchResults?: AIMatchResult[];
+  availableJRs?: { id: string; jr_number: string | null; position_name: string | null }[];
 }) {
   const [c, setC] = useState<Candidate>(initialCandidate);
   const [interviews, setInterviews] = useState<Interview[]>(initialInterviews);
@@ -185,6 +191,9 @@ export function CandidateDetail({
   const [outreachOpen, setOutreachOpen] = useState(false);
   const [outreachSuggestedCategory, setOutreachSuggestedCategory] = useState<string | undefined>();
   const [communications, setCommunications] = useState<CandidateCommunication[]>(initialCommunications);
+  const [matchResults, setMatchResults] = useState<AIMatchResult[]>(initialMatchResults);
+  const [selectedJRId, setSelectedJRId] = useState<string>("");
+  const [scoring, setScoring] = useState(false);
   const auth = useAuth();
 
   const stage = getStageForStatus(c.general_status);
@@ -525,6 +534,12 @@ export function CandidateDetail({
                 className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-0 pb-3"
               >
                 Outreach {communications.length > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] px-1.5">{communications.length}</Badge>}
+              </TabsTrigger>
+              <TabsTrigger
+                value="ai-match"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-0 pb-3"
+              >
+                AI Match {matchResults.length > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] px-1.5">{matchResults.length}</Badge>}
               </TabsTrigger>
             </TabsList>
 
@@ -1039,6 +1054,213 @@ export function CandidateDetail({
                   <p className="text-sm">No emails sent yet</p>
                   <p className="text-xs mt-1 text-muted-foreground/60">
                     Send the first email using the button above or change the outreach status
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+
+            {/* ─── AI Match Tab ─── */}
+            <TabsContent value="ai-match" className="mt-6">
+              {/* Score against JR */}
+              <div className="flex items-center gap-3 mb-6">
+                <Select value={selectedJRId} onValueChange={setSelectedJRId}>
+                  <SelectTrigger className="h-9 w-72">
+                    <SelectValue placeholder="Select a job requisition..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableJRs.map((jr) => (
+                      <SelectItem key={jr.id} value={jr.id}>
+                        {jr.jr_number ? `${jr.jr_number} · ` : ""}{jr.position_name || "Untitled"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="sm"
+                  disabled={!selectedJRId || scoring}
+                  onClick={async () => {
+                    setScoring(true);
+                    try {
+                      const res = await fetch("/api/match/score", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          candidateId: c.id,
+                          jobRequisitionId: selectedJRId,
+                          organizationId: c.organization_id,
+                          scoredBy: auth.id,
+                        }),
+                      });
+                      const result = await res.json();
+                      if (!res.ok) throw new Error(result.error || "Scoring failed");
+                      // Find the JR info for display
+                      const jrInfo = availableJRs.find((j) => j.id === selectedJRId);
+                      const newMatch: AIMatchResult = {
+                        ...result.match,
+                        jr_number: jrInfo?.jr_number || null,
+                        position_name: jrInfo?.position_name || null,
+                      };
+                      setMatchResults((prev) => {
+                        const filtered = prev.filter((m) => m.job_requisition_id !== selectedJRId);
+                        return [newMatch, ...filtered].sort((a, b) => b.overall_score - a.overall_score);
+                      });
+                      toast.success(`Scored ${newMatch.overall_score}% match`);
+                    } catch (err: unknown) {
+                      toast.error(err instanceof Error ? err.message : "Scoring failed");
+                    } finally {
+                      setScoring(false);
+                    }
+                  }}
+                >
+                  {scoring ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      Scoring...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                      Run Match
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {!c.resume_text && !c.tech_stack && (
+                <div className="mb-4 rounded-md bg-amber-500/10 border border-amber-500/20 px-3 py-2">
+                  <p className="text-xs text-amber-400">
+                    Upload a resume or add tech stack data for better match accuracy.
+                  </p>
+                </div>
+              )}
+
+              {/* Match Results */}
+              {matchResults.length > 0 ? (
+                <div className="space-y-3">
+                  {matchResults.map((m) => (
+                    <SectionCard key={m.id} className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Link
+                              href={`/jrs/${m.job_requisition_id}`}
+                              className="text-sm font-medium hover:underline truncate"
+                            >
+                              {m.jr_number ? `${m.jr_number} · ` : ""}{m.position_name || "JR"}
+                            </Link>
+                          </div>
+                          {/* Sub-scores */}
+                          <div className="grid grid-cols-4 gap-3 mt-3">
+                            {([
+                              ["Tech", m.tech_score],
+                              ["Experience", m.experience_score],
+                              ["Location", m.location_score],
+                              ["Skills", m.skills_score],
+                            ] as [string, number | null][]).map(([label, score]) => (
+                              <div key={label}>
+                                <p className="text-[10px] text-muted-foreground mb-1">{label}</p>
+                                <div className="h-1.5 w-full rounded-full bg-muted">
+                                  <div
+                                    className={`h-full rounded-full ${(score ?? 0) >= 80 ? "bg-green-500" : (score ?? 0) >= 60 ? "bg-amber-500" : "bg-red-500"}`}
+                                    style={{ width: `${score ?? 0}%` }}
+                                  />
+                                </div>
+                                <p className="text-[10px] text-muted-foreground mt-0.5">{score ?? 0}%</p>
+                              </div>
+                            ))}
+                          </div>
+                          {/* Reasoning */}
+                          {m.reasoning && (
+                            <p className="text-xs text-muted-foreground mt-3">{m.reasoning}</p>
+                          )}
+                          {/* Strengths & Gaps */}
+                          <div className="grid grid-cols-2 gap-4 mt-3">
+                            {m.strengths?.length > 0 && (
+                              <div>
+                                <p className="text-[10px] font-medium text-green-400 mb-1">Strengths</p>
+                                <ul className="space-y-0.5">
+                                  {m.strengths.map((s, i) => (
+                                    <li key={i} className="text-xs text-muted-foreground flex items-start gap-1">
+                                      <span className="text-green-400 mt-0.5">+</span> {s}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {m.gaps?.length > 0 && (
+                              <div>
+                                <p className="text-[10px] font-medium text-red-400 mb-1">Gaps</p>
+                                <ul className="space-y-0.5">
+                                  {m.gaps.map((g, i) => (
+                                    <li key={i} className="text-xs text-muted-foreground flex items-start gap-1">
+                                      <span className="text-red-400 mt-0.5">−</span> {g}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                          {/* Meta */}
+                          <p className="text-[10px] text-muted-foreground/60 mt-2">
+                            Scored {new Date(m.scored_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            {m.model_used && <> · {m.model_used}</>}
+                          </p>
+                        </div>
+                        {/* Overall Score + Re-score button */}
+                        <div className="flex flex-col items-center gap-2 shrink-0">
+                          <Badge variant="outline" className={`text-lg px-3 py-1 font-semibold ${scoreColor(m.overall_score)}`}>
+                            {m.overall_score}%
+                          </Badge>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 text-[10px] px-2"
+                            disabled={scoring}
+                            onClick={async () => {
+                              setScoring(true);
+                              try {
+                                const res = await fetch("/api/match/score", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    candidateId: c.id,
+                                    jobRequisitionId: m.job_requisition_id,
+                                    organizationId: c.organization_id,
+                                    scoredBy: auth.id,
+                                  }),
+                                });
+                                const result = await res.json();
+                                if (!res.ok) throw new Error(result.error || "Scoring failed");
+                                const updated: AIMatchResult = {
+                                  ...result.match,
+                                  jr_number: m.jr_number,
+                                  position_name: m.position_name,
+                                };
+                                setMatchResults((prev) =>
+                                  prev.map((x) => (x.job_requisition_id === m.job_requisition_id ? updated : x))
+                                    .sort((a, b) => b.overall_score - a.overall_score)
+                                );
+                                toast.success(`Re-scored: ${updated.overall_score}%`);
+                              } catch (err: unknown) {
+                                toast.error(err instanceof Error ? err.message : "Re-scoring failed");
+                              } finally {
+                                setScoring(false);
+                              }
+                            }}
+                          >
+                            Re-score
+                          </Button>
+                        </div>
+                      </div>
+                    </SectionCard>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground border border-dashed border-border rounded-lg">
+                  <Sparkles className="mb-3 h-8 w-8 text-muted-foreground/40" />
+                  <p className="text-sm">No AI match scores yet</p>
+                  <p className="text-xs mt-1 text-muted-foreground/60">
+                    Select a job requisition above and click "Run Match" to score this candidate
                   </p>
                 </div>
               )}

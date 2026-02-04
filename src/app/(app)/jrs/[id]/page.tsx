@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { JRDetail } from "./jr-detail";
 import type { JRLookupData } from "@/lib/types";
 import type { ActivityLogEntry } from "@/components/activity-timeline";
+import type { AIMatchResult } from "@/lib/ai-match-types";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,18 @@ async function getJR(id: string) {
     taggedCandidates = data || [];
   }
 
+  // Fetch AI match results for this JR
+  const { data: matchData } = await supabase
+    .from("ai_match_results")
+    .select("*, candidates(full_name)")
+    .eq("job_requisition_id", id)
+    .order("overall_score", { ascending: false });
+
+  const matchResults: AIMatchResult[] = (matchData || []).map((m: any) => ({
+    ...m,
+    candidate_name: m.candidates?.full_name || null,
+  }));
+
   const lookups: JRLookupData = {
     statuses: (statusesRes.data ?? []).map((s) => ({ value: s.id, label: s.status_name })),
     clients: (clientsRes.data ?? []).map((c) => ({ value: c.id, label: c.name })),
@@ -53,6 +66,7 @@ async function getJR(id: string) {
     taggedCandidates,
     activities: (activityRes.data as ActivityLogEntry[]) || [],
     lookups,
+    matchResults,
   };
 }
 
@@ -71,6 +85,7 @@ export default async function JRDetailPage({
       taggedCandidates={result.taggedCandidates}
       activities={result.activities}
       lookups={result.lookups}
+      matchResults={result.matchResults}
     />
   );
 }
