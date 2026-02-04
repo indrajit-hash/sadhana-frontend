@@ -48,9 +48,8 @@ export default async function AnalyticsPage({
   const [candidatesRes, sourcersRes] = await Promise.all([
     candidatesQuery.limit(10000),
     supabase
-      .from("profiles")
-      .select("id, full_name")
-      .eq("is_team_member", true),
+      .from("team_members")
+      .select("id, first_name, last_name"),
   ]);
 
   const candidates = candidatesRes.data || [];
@@ -59,7 +58,8 @@ export default async function AnalyticsPage({
   // Build sourcer name lookup
   const sourcerNames: Record<string, string> = {};
   for (const s of sourcers) {
-    sourcerNames[s.id] = s.full_name || "Unknown";
+    const name = `${s.first_name || ""} ${s.last_name || ""}`.trim();
+    sourcerNames[s.id] = name || "Unknown";
   }
 
   // Group candidates by sourcer
