@@ -18,6 +18,7 @@ import {
   Upload,
   Loader2,
   Sparkles,
+  Send,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +46,9 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { ActivityTimeline, type ActivityLogEntry } from "@/components/activity-timeline";
+import { OutreachModal } from "@/components/outreach-modal";
+import type { EmailTemplate, CandidateCommunication } from "@/lib/outreach-types";
+import { OUTREACH_STATUS_COLORS, OUTREACH_STATUS_OPTIONS } from "@/lib/outreach-types";
 
 const supabase = createClient();
 
@@ -154,12 +158,16 @@ export function CandidateDetail({
   interviews: initialInterviews,
   activities: initialActivities,
   lookups,
+  communications: initialCommunications = [],
+  templates = [],
 }: {
   candidate: Candidate;
   technologies: Tech[];
   interviews: Interview[];
   activities: ActivityLogEntry[];
   lookups: CandidateLookupData;
+  communications?: CandidateCommunication[];
+  templates?: EmailTemplate[];
 }) {
   const [c, setC] = useState<Candidate>(initialCandidate);
   const [interviews, setInterviews] = useState<Interview[]>(initialInterviews);
@@ -174,6 +182,9 @@ export function CandidateDetail({
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [resumeUploading, setResumeUploading] = useState(false);
   const [extractionStatus, setExtractionStatus] = useState<"idle" | "uploading" | "extracting" | "parsing" | "done" | "error">("idle");
+  const [outreachOpen, setOutreachOpen] = useState(false);
+  const [outreachSuggestedCategory, setOutreachSuggestedCategory] = useState<string | undefined>();
+  const [communications, setCommunications] = useState<CandidateCommunication[]>(initialCommunications);
   const auth = useAuth();
 
   const stage = getStageForStatus(c.general_status);
@@ -509,6 +520,12 @@ export function CandidateDetail({
               >
                 Resume
               </TabsTrigger>
+              <TabsTrigger
+                value="outreach"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-0 pb-3"
+              >
+                Outreach {communications.length > 0 && <Badge variant="secondary" className="ml-1.5 h-4 text-[10px] px-1.5">{communications.length}</Badge>}
+              </TabsTrigger>
             </TabsList>
 
             {/* ─── Overview Tab ─── */}
@@ -578,6 +595,35 @@ export function CandidateDetail({
                     <InlineEdit type="text" label="Client POC" fieldName="client_poc" value={c.client_poc} onSave={handleFieldSave} readOnly />
                     <InlineEdit type="text" label="Position Name" fieldName="position_name" value={c.position_name} onSave={handleFieldSave} readOnly />
                     <InlineEdit type="text" label="JR Status" fieldName="jr_status" value={c.jr_status} onSave={handleFieldSave} readOnly />
+                    <InlineEdit
+                      type="select"
+                      label="Outreach Status"
+                      fieldName="outreach_status"
+                      value={c.outreach_status}
+                      options={OUTREACH_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                      onSave={async (field, value) => {
+                        const ok = await handleFieldSave(field, value);
+                        if (ok && (value === "email_sent" || value === "follow_up_sent")) {
+                          setOutreachSuggestedCategory(value === "email_sent" ? "screening" : "follow_up");
+                          setOutreachOpen(true);
+                        }
+                        return ok;
+                      }}
+                    />
+                    <div className="mt-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => {
+                          setOutreachSuggestedCategory(undefined);
+                          setOutreachOpen(true);
+                        }}
+                      >
+                        <Send className="mr-1 h-3 w-3" />
+                        Send Email
+                      </Button>
+                    </div>
                   </SectionCard>
 
                   {/* Interviews */}
@@ -940,9 +986,87 @@ export function CandidateDetail({
                 </div>
               )}
             </TabsContent>
+
+            {/* ─── Outreach Tab ─── */}
+            <TabsContent value="outreach" className="mt-6">
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm text-muted-foreground">
+                  Communication history for this candidate
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setOutreachSuggestedCategory(undefined);
+                    setOutreachOpen(true);
+                  }}
+                >
+                  <Send className="mr-1.5 h-3.5 w-3.5" />
+                  Send Email
+                </Button>
+              </div>
+
+              {communications.length > 0 ? (
+                <div className="space-y-3">
+                  {communications.map((comm) => (
+                    <SectionCard key={comm.id} className="p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{comm.subject}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            To: {comm.recipient_email}
+                            {comm.sent_at && (
+                              <> · {new Date(comm.sent_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</>
+                            )}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] shrink-0 ${OUTREACH_STATUS_COLORS[comm.status] || ""}`}
+                        >
+                          {comm.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-2 whitespace-pre-wrap line-clamp-3">
+                        {comm.body}
+                      </p>
+                    </SectionCard>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground border border-dashed border-border rounded-lg">
+                  <Send className="mb-3 h-8 w-8 text-muted-foreground/40" />
+                  <p className="text-sm">No emails sent yet</p>
+                  <p className="text-xs mt-1 text-muted-foreground/60">
+                    Send the first email using the button above or change the outreach status
+                  </p>
+                </div>
+              )}
+            </TabsContent>
           </Tabs>
         </div>
       </div>
+
+      {/* ─── Outreach Modal ─── */}
+      <OutreachModal
+        open={outreachOpen}
+        onOpenChange={setOutreachOpen}
+        candidate={{
+          id: c.id,
+          full_name: c.full_name,
+          email: c.email,
+          position_name: c.position_name,
+          suitable_for_client: c.suitable_for_client,
+          end_user_client: c.end_user_client,
+          organization_id: c.organization_id,
+        }}
+        templates={templates}
+        suggestedCategory={outreachSuggestedCategory}
+        onSent={(comm) => {
+          setCommunications((prev) => [comm, ...prev]);
+          setC((cur) => ({ ...cur, outreach_status: "email_sent" }));
+        }}
+      />
 
       {/* ─── Interview Add/Edit Dialog ─── */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

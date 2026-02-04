@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { LayoutDashboard, Users, Briefcase, Search } from "lucide-react";
+import { LayoutDashboard, Users, Briefcase, BarChart3, Send, FileText, Search } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -31,12 +31,14 @@ export function CommandPalette() {
         setOpen((prev) => !prev);
       }
       // Number shortcuts for navigation
-      if (!open && (e.key === "0" || e.key === "1" || e.key === "2") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!open && ["0", "1", "2", "3", "4"].includes(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const target = e.target as HTMLElement;
         if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
         if (e.key === "0") router.push("/dashboard");
         if (e.key === "1") router.push("/candidates");
         if (e.key === "2") router.push("/jrs");
+        if (e.key === "3") router.push("/analytics");
+        if (e.key === "4") router.push("/outreach");
       }
     };
     document.addEventListener("keydown", down);
@@ -172,6 +174,33 @@ export function CommandPalette() {
           >
             <Briefcase className="mr-2 h-4 w-4" />
             All Requisitions
+          </CommandItem>
+          <CommandItem
+            onSelect={() => {
+              router.push("/analytics");
+              setOpen(false);
+            }}
+          >
+            <BarChart3 className="mr-2 h-4 w-4" />
+            Recruiter Analytics
+          </CommandItem>
+          <CommandItem
+            onSelect={() => {
+              router.push("/outreach");
+              setOpen(false);
+            }}
+          >
+            <Send className="mr-2 h-4 w-4" />
+            Outreach
+          </CommandItem>
+          <CommandItem
+            onSelect={() => {
+              router.push("/outreach/templates");
+              setOpen(false);
+            }}
+          >
+            <FileText className="mr-2 h-4 w-4" />
+            Email Templates
           </CommandItem>
         </CommandGroup>
       </CommandList>

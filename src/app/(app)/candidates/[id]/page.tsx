@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CandidateDetail } from "./candidate-detail";
 import type { CandidateLookupData, Interview } from "@/lib/types";
 import type { ActivityLogEntry } from "@/components/activity-timeline";
+import type { EmailTemplate, CandidateCommunication } from "@/lib/outreach-types";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ async function getCandidate(id: string) {
   const supabase = await createClient();
 
   // Fetch candidate + technologies + interviews + activity + lookup tables in parallel
-  const [candidateRes, techRes, interviewsRes, activityRes, teamRes, jrRes] = await Promise.all([
+  const [candidateRes, techRes, interviewsRes, activityRes, teamRes, jrRes, commsRes, templatesRes] = await Promise.all([
     supabase.from("candidates").select("*").eq("id", id).single(),
     supabase
       .from("candidate_technologies")
@@ -29,6 +30,16 @@ async function getCandidate(id: string) {
       .order("created_at", { ascending: false }),
     supabase.from("team_members").select("id, first_name, last_name").order("first_name"),
     supabase.from("job_requisitions").select("id, jr_number, position_name_text").order("jr_number"),
+    supabase
+      .from("candidate_communications")
+      .select("*")
+      .eq("candidate_id", id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("email_templates")
+      .select("*")
+      .order("category")
+      .order("name"),
   ]);
 
   if (candidateRes.error || !candidateRes.data) return null;
@@ -54,6 +65,8 @@ async function getCandidate(id: string) {
     interviews: (interviewsRes.data as Interview[]) || [],
     activities: (activityRes.data as ActivityLogEntry[]) || [],
     lookups,
+    communications: (commsRes.data as CandidateCommunication[]) || [],
+    templates: (templatesRes.data as EmailTemplate[]) || [],
   };
 }
 
@@ -74,6 +87,8 @@ export default async function CandidateDetailPage({
       interviews={result.interviews}
       activities={result.activities}
       lookups={result.lookups}
+      communications={result.communications}
+      templates={result.templates}
     />
   );
 }

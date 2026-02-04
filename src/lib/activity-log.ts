@@ -8,7 +8,8 @@ export type EventType =
   | "field_changed"
   | "interview_added"
   | "interview_updated"
-  | "resume_uploaded";
+  | "resume_uploaded"
+  | "email_sent";
 
 interface LogActivityOptions {
   fieldName?: string;

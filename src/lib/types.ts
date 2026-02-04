@@ -58,6 +58,7 @@ export interface Candidate {
   interviewers: string | null;
   jr_status: string | null;
   next_action_on: string | null;
+  outreach_status: string | null;
   // Concentrix-specific
   cnx_comp_grade: string | null;
   cnx_requisition_id: string | null;
