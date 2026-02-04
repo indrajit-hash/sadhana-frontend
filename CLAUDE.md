@@ -50,7 +50,9 @@ src/app/
 ├── globals.css             # Dark warm stone theme (oklch palette)
 ├── page.tsx                # Redirects to /candidates
 ├── api/
-│   ├── resume/extract/     # POST: PDF/DOCX text extraction
+│   ├── match/score/        # POST: AI candidate-JR match scoring
+│   ├── resume/extract/     # POST: PDF/DOCX text extraction (pdfjs-dist)
+│   ├── resume/parse/       # POST: Resume → structured data via LLM
 │   └── search/parse/       # POST: NL query → ParsedSearch JSON
 └── (app)/
     ├── layout.tsx           # App shell (sidebar + command palette)
@@ -71,6 +73,10 @@ src/lib/
 ├── supabase.ts        # Singleton Supabase client (createClient)
 ├── types.ts           # Candidate, JR, Tech interfaces + PIPELINE_STAGES mapping + CANDIDATE_COLUMNS
 ├── search-types.ts    # ParsedSearch interface + JSON schema for NL search
+├── ai-match-types.ts  # AIMatchResult, MatchWeights, scoreColor() for AI matching
+├── llm-utils.ts       # Shared LLM utilities (extractJson — handles think tags, fences, raw JSON)
+├── activity-log.ts    # logActivity() helper for activity_log table
+├── outreach-types.ts  # Email template + communication types
 └── utils.ts           # cn() — clsx + tailwind-merge
 ```
 
@@ -144,6 +150,10 @@ src/lib/
 | clients | 42 | Reference table |
 | demand_status_definitions | 13 | JR status lookup (status_name, sort_order) |
 | profiles | ~20 | User profiles, filter by is_team_member for sourcers |
+| activity_log | growing | Polymorphic audit log (entity_type + entity_id) |
+| ai_match_results | growing | AI candidate-JR scores, UNIQUE(candidate_id, job_requisition_id) |
+| candidate_communications | growing | Email outreach tracking |
+| email_templates | ~10 | Reusable email templates with variable placeholders |
 
 ### Important Fields
 
@@ -156,6 +166,28 @@ src/lib/
 
 - Bucket: `resumes` (public, anon INSERT/SELECT/DELETE)
 - Path format: `{candidate_id}/{timestamp}-{filename}`
+
+## AI Matching
+
+Single-LLM-call candidate-JR matching. Scores candidates on 4 dimensions (tech, experience, location, skills) with configurable weights per JR.
+
+- **API:** `POST /api/match/score` — takes `{ candidateId, jobRequisitionId, organizationId }`, returns `AIMatchResult`
+- **LLM:** Same OpenRouter model as resume parsing (`google/gemma-3-27b-it`), temperature 0, max_tokens 800, 30s timeout
+- **Scoring:** Weighted average of 4 sub-scores using JR's `match_weights` JSONB column
+- **Storage:** Upserts into `ai_match_results` on UNIQUE(candidate_id, job_requisition_id)
+- **UI:** "AI Match" tab on candidate detail (score against a JR), "AI Rankings" tab on JR detail (batch score + ranked table + weights editor)
+- **Activity:** Logs `ai_matched` events to `activity_log`
+- **Shared util:** `extractJson()` in `src/lib/llm-utils.ts` — used by both resume parsing and matching
+
+### RLS Pattern
+
+All custom tables follow the 4-policy org-scoped pattern:
+```sql
+CREATE POLICY "table_select" ON table FOR SELECT USING (organization_id = get_user_org_id());
+CREATE POLICY "table_insert" ON table FOR INSERT WITH CHECK (organization_id = get_user_org_id());
+CREATE POLICY "table_update" ON table FOR UPDATE USING (...) WITH CHECK (...);
+CREATE POLICY "table_delete" ON table FOR DELETE USING (...);
+```
 
 ## NL Search
 
@@ -174,7 +206,8 @@ The candidates search bar supports natural language queries via OpenRouter (Gemm
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-# NL Search — server-side only (NOT prefixed with NEXT_PUBLIC_)
+# LLM — server-side only (NOT prefixed with NEXT_PUBLIC_)
+# Used for: NL search, resume parsing, AI matching
 LLM_BASE_URL        # https://openrouter.ai/api/v1
 LLM_API_KEY          # OpenRouter API key
 LLM_MODEL            # google/gemma-3-27b-it
