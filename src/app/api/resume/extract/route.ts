@@ -1,46 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { spawn } from "child_process";
-import { promisify } from "util";
 
-const execAsync = promisify(require("child_process").exec);
-
-// Use pdftotext if available (poppler-utils), fallback to pdf2json
 async function extractPdfText(buffer: Buffer): Promise<string> {
-  // Try pdftotext first (more reliable)
-  try {
-    const { stdout } = await execAsync("which pdftotext");
-    if (stdout.trim()) {
-      const fs = await import("fs");
-      const os = await import("os");
-      const path = await import("path");
-      
-      const tmpDir = os.tmpdir();
-      const inputPath = path.join(tmpDir, `input-${Date.now()}.pdf`);
-      const outputPath = path.join(tmpDir, `output-${Date.now()}.txt`);
-      
-      await fs.promises.writeFile(inputPath, buffer);
-      
-      try {
-        await execAsync(`pdftotext "${inputPath}" "${outputPath}"`);
-        const text = await fs.promises.readFile(outputPath, "utf-8");
-        
-        // Cleanup
-        await fs.promises.unlink(inputPath).catch(() => {});
-        await fs.promises.unlink(outputPath).catch(() => {});
-        
-        if (text.trim().length > 20) {
-          return text;
-        }
-      } catch {
-        // Cleanup on error
-        await fs.promises.unlink(inputPath).catch(() => {});
-      }
-    }
-  } catch {
-    // pdftotext not available, continue to fallback
-  }
-
-  // Fallback to pdf2json
   const PDFParser = (await import("pdf2json")).default;
   
   return new Promise((resolve, reject) => {
@@ -59,7 +19,12 @@ async function extractPdfText(buffer: Buffer): Promise<string> {
               if (textItem.R) {
                 for (const r of textItem.R) {
                   if (r.T) {
-                    text += decodeURIComponent(r.T) + " ";
+                    try {
+                      text += decodeURIComponent(r.T) + " ";
+                    } catch {
+                      // If decode fails, use raw text
+                      text += r.T + " ";
+                    }
                   }
                 }
               }
@@ -89,7 +54,15 @@ export async function POST(request: NextRequest) {
     let text = "";
 
     if (fileName.endsWith(".pdf")) {
-      text = await extractPdfText(buffer);
+      try {
+        text = await extractPdfText(buffer);
+      } catch (pdfError: any) {
+        console.error("PDF extraction error:", pdfError);
+        return NextResponse.json(
+          { error: "Could not parse PDF. The file may be corrupted or password-protected." },
+          { status: 422 }
+        );
+      }
     } else if (fileName.endsWith(".docx") || fileName.endsWith(".doc")) {
       const mammoth = await import("mammoth");
       const result = await mammoth.extractRawText({ buffer });

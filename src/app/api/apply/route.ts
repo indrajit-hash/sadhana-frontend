@@ -52,7 +52,11 @@ export async function POST(request: NextRequest) {
                       if (textItem.R) {
                         for (const r of textItem.R) {
                           if (r.T) {
-                            extracted += decodeURIComponent(r.T) + " ";
+                            try {
+                              extracted += decodeURIComponent(r.T) + " ";
+                            } catch {
+                              extracted += r.T + " ";
+                            }
                           }
                         }
                       }
