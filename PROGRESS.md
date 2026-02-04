@@ -499,3 +499,102 @@ src/app/(app)/jrs/jrs-client.tsx — same pattern
 - **Flexbox + scroll:** Always add `min-h-0` (or `overflow: hidden`) to flex containers that need to scroll
 - **IntersectionObserver + React:** Use refs for values checked in callbacks to avoid observer recreation
 - **Debugging scroll issues:** Check if `clientHeight === scrollHeight` — if equal, there's no scrolling happening
+
+---
+
+## Session 9 — 2026-02-04
+
+### Context
+Adding authentication methods and user management for the Sadhana platform. Previously the app had no auth.
+
+### Decisions Made
+- **Multiple auth methods:** Email+password, Magic Link (passwordless), Google OAuth
+- **GitHub OAuth removed:** Not needed for internal recruitment tool
+- **Auto role assignment:** Database trigger assigns `recruiter` role to @airful.io emails, `candidate` to others
+- **Existing permissions:** Recruiters already have full CRUD (including delete) via RLS policies
+
+### Completed
+- [x] Enhanced login page with:
+  - Email + password sign-in
+  - Magic Link (passwordless) option
+  - Google OAuth sign-in
+  - Forgot password flow
+- [x] Created new signup page (`/signup`) with:
+  - Email + password registration
+  - Magic Link signup
+  - Google OAuth signup
+- [x] Created user management scripts:
+  - `scripts/add-user.ts` — Add single user with recruiter role
+  - `scripts/set-password.ts` — Set password for existing user
+  - `scripts/verify-user.ts` — Verify user profile and role
+- [x] Created user `mdsamim@airful.io` with recruiter role and password
+- [x] Created `AGENTS.md` — Comprehensive agent guide for AI assistants
+- [x] Created `docs/auth-setup.md` — OAuth configuration documentation
+
+### New Files
+```
+AGENTS.md                              # Agent guide for AI assistants
+src/app/signup/page.tsx                # Signup page (server component)
+src/app/signup/signup-form.tsx         # Signup form with all methods
+src/app/signup/layout.tsx              # Signup page layout
+src/app/login/login-form.tsx           # Enhanced login with magic link, forgot password
+docs/auth-setup.md                     # Auth configuration documentation
+scripts/add-user.ts                    # Add single user script
+scripts/set-password.ts                # Set password script
+scripts/verify-user.ts                 # Verify user script
+```
+
+### Modified Files
+```
+src/app/login/login-form.tsx           # Added magic link, forgot password, Google OAuth
+```
+
+### Auth Flow
+```
+Login (/login):
+  - Email + Password → direct sign-in
+  - Magic Link → OTP email with login link
+  - Google OAuth → OAuth flow with auto role assignment
+  - Forgot Password → Reset link via email
+
+Signup (/signup):
+  - Email + Password → email confirmation required
+  - Magic Link → instant signup via email link
+  - Google OAuth → instant signup with Google profile
+```
+
+### Role Assignment
+| Email Domain | Auto-Assigned Role | User Type |
+|--------------|-------------------|-----------|
+| @airful.io | recruiter | internal |
+| Other | candidate | candidate |
+
+### Next Steps
+1. Add activity log feature (design ready in `docs/plans/`)
+2. Build analytics dashboard
+3. Add email outreach via Resend
+4. Continue Phase 2 features
+
+---
+
+## Session 10 — 2026-02-04 (Bug Fix)
+
+### Context
+Fixed duplicate candidate statuses in dropdown and improved status options.
+
+### Completed
+- [x] Removed 7 duplicate statuses from PIPELINE_STAGES constant
+- [x] Changed general_status and cnx_sourcing_status from text input to select dropdowns
+- [x] Added "Sent to Client" to general status options
+- [x] Fixed dialog transparency issue in portaled components (added dashboard.css selectors)
+
+### Modified Files
+```
+src/lib/types.ts                       # Removed duplicate statuses, added "Sent to Client"
+src/components/ui/inline-edit.tsx      # Changed to Select component for status fields
+src/app/(app)/dashboard.css            # Added portal background fixes for Radix components
+```
+
+### Key Learnings
+- **Radix UI Portals:** Tailwind v4 CSS variables don't resolve in portals — need explicit background colors in dashboard.css using `[data-slot="X-content"]` selectors
+- **Status Deduplication:** Always check for duplicate entries when maintaining lookup tables in code
