@@ -132,7 +132,7 @@ About: ${truncate(candidate.about_self, 500)}`;
 
     // Call LLM
     const lm = new OpenAI({ baseURL, apiKey });
-    const model = process.env.LLM_MATCH_MODEL || "anthropic/claude-sonnet-4";
+    const model = process.env.LLM_MODEL || "google/gemma-3-27b-it";
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
