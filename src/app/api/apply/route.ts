@@ -37,11 +37,9 @@ export async function POST(request: NextRequest) {
         const fileName = resumeFile.name.toLowerCase();
 
         if (fileName.endsWith(".pdf")) {
-          const { PDFParse } = await import("pdf-parse");
-          const parser = new PDFParse({ data: new Uint8Array(buffer), verbosity: 0 });
-          const result = await parser.getText();
+          const pdfParse = await import("pdf-parse");
+          const result = await pdfParse.default(buffer);
           resumeText = result.text;
-          await parser.destroy();
         } else if (fileName.endsWith(".docx") || fileName.endsWith(".doc")) {
           const mammoth = await import("mammoth");
           const result = await mammoth.extractRawText({ buffer });

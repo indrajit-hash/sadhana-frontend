@@ -77,7 +77,8 @@ export default function NewCandidatePage() {
       });
 
       if (!extractRes.ok) {
-        throw new Error("Failed to extract text from resume");
+        const errorData = await extractRes.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to extract text from resume");
       }
 
       const { text } = await extractRes.json();

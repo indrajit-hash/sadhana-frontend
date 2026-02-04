@@ -14,11 +14,9 @@ export async function POST(request: NextRequest) {
     let text = "";
 
     if (fileName.endsWith(".pdf")) {
-      const { PDFParse } = await import("pdf-parse");
-      const parser = new PDFParse({ data: new Uint8Array(buffer), verbosity: 0 });
-      const result = await parser.getText();
+      const pdfParse = await import("pdf-parse");
+      const result = await pdfParse.default(buffer);
       text = result.text;
-      await parser.destroy();
     } else if (fileName.endsWith(".docx") || fileName.endsWith(".doc")) {
       const mammoth = await import("mammoth");
       const result = await mammoth.extractRawText({ buffer });
@@ -48,10 +46,15 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ text, charCount: text.length });
-  } catch (err) {
+  } catch (err: any) {
     console.error("Resume extraction error:", err);
+    console.error("Error details:", {
+      message: err?.message,
+      stack: err?.stack,
+      name: err?.name,
+    });
     return NextResponse.json(
-      { error: "Failed to extract text from resume" },
+      { error: err?.message || "Failed to extract text from resume" },
       { status: 500 }
     );
   }
