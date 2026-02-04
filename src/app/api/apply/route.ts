@@ -37,9 +37,35 @@ export async function POST(request: NextRequest) {
         const fileName = resumeFile.name.toLowerCase();
 
         if (fileName.endsWith(".pdf")) {
-          const pdfParse = await import("pdf-parse");
-          const result = await pdfParse.default(buffer);
-          resumeText = result.text;
+          const PDFParser = (await import("pdf2json")).default;
+          const text = await new Promise<string>((resolve, reject) => {
+            const pdfParser = new PDFParser();
+            pdfParser.on("pdfParser_dataError", (errData: any) => {
+              reject(new Error(errData.parserError || "PDF parsing failed"));
+            });
+            pdfParser.on("pdfParser_dataReady", (pdfData: any) => {
+              let extracted = "";
+              if (pdfData.Pages) {
+                for (const page of pdfData.Pages) {
+                  if (page.Texts) {
+                    for (const textItem of page.Texts) {
+                      if (textItem.R) {
+                        for (const r of textItem.R) {
+                          if (r.T) {
+                            extracted += decodeURIComponent(r.T) + " ";
+                          }
+                        }
+                      }
+                    }
+                  }
+                  extracted += "\n";
+                }
+              }
+              resolve(extracted);
+            });
+            pdfParser.parseBuffer(buffer);
+          });
+          resumeText = text;
         } else if (fileName.endsWith(".docx") || fileName.endsWith(".doc")) {
           const mammoth = await import("mammoth");
           const result = await mammoth.extractRawText({ buffer });
