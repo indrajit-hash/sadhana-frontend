@@ -67,15 +67,15 @@ export function NotificationBell() {
   const fetchNotifications = async () => {
     const { data } = await supabase
       .from("notifications")
-      .select("*, actor:profiles!actor_id(full_name, email)")
+      .select("*")
       .eq("recipient_id", user.id)
       .order("created_at", { ascending: false })
       .limit(50);
 
     if (!data) return;
 
-    // Resolve entity names
-    const enriched = await enrichEntityNames(data as AppNotification[]);
+    // Resolve actor names and entity names
+    const enriched = await enrichNotifications(data as AppNotification[]);
     setNotifications(enriched);
     setLoaded(true);
   };
@@ -181,22 +181,34 @@ export function NotificationBell() {
   );
 }
 
-/** Batch-resolve entity names for a list of notifications */
-async function enrichEntityNames(
+/** Batch-resolve actor + entity names for a list of notifications */
+async function enrichNotifications(
   notifications: AppNotification[]
 ): Promise<AppNotification[]> {
-  // Collect unique entity IDs per type
+  if (notifications.length === 0) return notifications;
+
+  // Resolve actor names
+  const actorIds = [...new Set(notifications.map((n) => n.actor_id))];
+  const actorMap = new Map<string, { full_name: string | null; email: string | null }>();
+  if (actorIds.length > 0) {
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, full_name, email")
+      .in("id", actorIds);
+    data?.forEach((p) => actorMap.set(p.id, { full_name: p.full_name, email: p.email }));
+  }
+
+  // Resolve entity names
   const candidateIds = [...new Set(notifications.filter((n) => n.entity_type === "candidate").map((n) => n.entity_id))];
   const jrIds = [...new Set(notifications.filter((n) => n.entity_type === "job_requisition").map((n) => n.entity_id))];
-
-  const nameMap = new Map<string, string>();
+  const entityMap = new Map<string, string>();
 
   if (candidateIds.length > 0) {
     const { data } = await supabase
       .from("candidates")
       .select("id, full_name")
       .in("id", candidateIds);
-    data?.forEach((c) => nameMap.set(c.id, c.full_name || "Unnamed candidate"));
+    data?.forEach((c) => entityMap.set(c.id, c.full_name || "Unnamed candidate"));
   }
 
   if (jrIds.length > 0) {
@@ -204,11 +216,12 @@ async function enrichEntityNames(
       .from("job_requisitions")
       .select("id, jr_number")
       .in("id", jrIds);
-    data?.forEach((j) => nameMap.set(j.id, j.jr_number || "Unnamed JR"));
+    data?.forEach((j) => entityMap.set(j.id, j.jr_number || "Unnamed JR"));
   }
 
   return notifications.map((n) => ({
     ...n,
-    entity_name: nameMap.get(n.entity_id) ?? undefined,
+    actor: actorMap.get(n.actor_id) ?? null,
+    entity_name: entityMap.get(n.entity_id) ?? undefined,
   }));
 }
