@@ -31,6 +31,7 @@ export function CnxRecruitersClient({ recruiters: initial }: { recruiters: CnxRe
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [status, setStatus] = useState<"active" | "archived">("active");
 
   const filtered = showArchived ? recruiters : recruiters.filter((r) => r.status === "active");
 
@@ -39,6 +40,7 @@ export function CnxRecruitersClient({ recruiters: initial }: { recruiters: CnxRe
     setName("");
     setEmail("");
     setPhone("");
+    setStatus("active");
     setDialogOpen(true);
   };
 
@@ -47,6 +49,7 @@ export function CnxRecruitersClient({ recruiters: initial }: { recruiters: CnxRe
     setName(r.name);
     setEmail(r.email || "");
     setPhone(r.phone || "");
+    setStatus(r.status);
     setDialogOpen(true);
   };
 
@@ -60,13 +63,13 @@ export function CnxRecruitersClient({ recruiters: initial }: { recruiters: CnxRe
       if (editing) {
         const { error } = await supabase
           .from("cnx_recruiters")
-          .update({ name: name.trim(), email: email.trim() || null, phone: phone.trim() || null })
+          .update({ name: name.trim(), email: email.trim() || null, phone: phone.trim() || null, status })
           .eq("id", editing.id);
         if (error) throw error;
         setRecruiters((prev) =>
           prev.map((r) =>
             r.id === editing.id
-              ? { ...r, name: name.trim(), email: email.trim() || null, phone: phone.trim() || null }
+              ? { ...r, name: name.trim(), email: email.trim() || null, phone: phone.trim() || null, status }
               : r
           )
         );
@@ -222,6 +225,29 @@ export function CnxRecruitersClient({ recruiters: initial }: { recruiters: CnxRe
               <label htmlFor="phone" className="text-sm font-medium">Phone</label>
               <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number" />
             </div>
+            {editing && (
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Status</label>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={status === "active" ? "default" : "outline"}
+                    onClick={() => setStatus("active")}
+                  >
+                    Active
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={status === "archived" ? "destructive" : "outline"}
+                    onClick={() => setStatus("archived")}
+                  >
+                    Archived
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
