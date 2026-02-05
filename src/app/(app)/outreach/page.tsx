@@ -13,7 +13,7 @@ export default async function OutreachPage() {
     .select(`
       *,
       candidates!candidate_communications_candidate_id_fkey ( full_name ),
-      profiles!candidate_communications_sent_by_fkey ( full_name )
+      profiles!candidate_communications_sent_by_fkey ( full_name:display_name )
     `)
     .order("created_at", { ascending: false })
     .limit(100);

@@ -27,9 +27,9 @@ async function getCandidatesAndLookups(): Promise<{
       .select("*", { count: "exact", head: true }),
     supabase
       .from("profiles")
-      .select("id, full_name")
-      .eq("is_team_member", true)
-      .order("full_name"),
+      .select("id, full_name:display_name")
+      .not("team_member_id", "is", null)
+      .order("display_name"),
   ]);
 
   return {

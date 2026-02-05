@@ -557,7 +557,7 @@ export function CandidateDetail({
         event_type: "interview_updated",
         new_value: `${INTERVIEW_TYPE_LABELS[formData.interview_type as InterviewType] || formData.interview_type}${formData.interview_date ? ` - ${formData.interview_date}` : ""}`,
         actor_id: auth.id ?? null,
-      }).select("*, actor:profiles!actor_id(full_name, email)").single();
+      }).select("*, actor:profiles!actor_id(full_name:display_name)").single();
       if (activityData) {
         setActivities((prev) => [activityData as ActivityLogEntry, ...prev]);
       }
@@ -582,7 +582,7 @@ export function CandidateDetail({
         event_type: "interview_added",
         new_value: `${INTERVIEW_TYPE_LABELS[formData.interview_type as InterviewType] || formData.interview_type}${formData.interview_date ? ` - ${formData.interview_date}` : ""}`,
         actor_id: auth.id ?? null,
-      }).select("*, actor:profiles!actor_id(full_name, email)").single();
+      }).select("*, actor:profiles!actor_id(full_name:display_name)").single();
       if (activityData) {
         setActivities((prev) => [activityData as ActivityLogEntry, ...prev]);
       }

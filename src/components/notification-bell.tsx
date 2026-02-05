@@ -193,9 +193,9 @@ async function enrichNotifications(
   if (actorIds.length > 0) {
     const { data } = await supabase
       .from("profiles")
-      .select("id, full_name, email")
+      .select("id, display_name")
       .in("id", actorIds);
-    data?.forEach((p) => actorMap.set(p.id, { full_name: p.full_name, email: p.email }));
+    data?.forEach((p: any) => actorMap.set(p.id, { full_name: p.display_name, email: null }));
   }
 
   // Resolve entity names

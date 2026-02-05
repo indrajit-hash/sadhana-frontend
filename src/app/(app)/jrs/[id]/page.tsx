@@ -15,7 +15,7 @@ async function getJR(id: string) {
     supabase.from("job_requisitions").select("*").eq("id", id).single(),
     supabase
       .from("activity_log")
-      .select("*, actor:profiles!actor_id(full_name, email)")
+      .select("*, actor:profiles!actor_id(full_name:display_name)")
       .eq("entity_type", "job_requisition")
       .eq("entity_id", id)
       .order("created_at", { ascending: false }),
@@ -84,10 +84,10 @@ async function enrichCommentAuthors(supabase: any, comments: Comment[]): Promise
   const authorIds = [...new Set(comments.map((c) => c.author_id))];
   const { data: profiles } = await supabase
     .from("profiles")
-    .select("id, full_name, email")
+    .select("id, display_name")
     .in("id", authorIds);
   const map = new Map<string, { full_name: string | null; email: string | null }>();
-  profiles?.forEach((p: any) => map.set(p.id, { full_name: p.full_name, email: p.email }));
+  profiles?.forEach((p: any) => map.set(p.id, { full_name: p.display_name, email: null }));
   return comments.map((c) => ({ ...c, author: map.get(c.author_id) ?? null }));
 }
 
