@@ -43,11 +43,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getStageForStatus, getStageName, INTERVIEW_TYPE_LABELS, INTERVIEW_TYPE_COLORS, PIPELINE_STAGES } from "@/lib/types";
-import type { Candidate, CandidateLookupData, PipelineStage, Interview, InterviewType } from "@/lib/types";
+import type { Candidate, CandidateLookupData, PipelineStage, Interview, InterviewType, Comment } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { ActivityTimeline, type ActivityLogEntry } from "@/components/activity-timeline";
+import { CommentsSection } from "@/components/comments-section";
 import { OutreachModal } from "@/components/outreach-modal";
 import type { EmailTemplate, CandidateCommunication } from "@/lib/outreach-types";
 import { OUTREACH_STATUS_COLORS, OUTREACH_STATUS_OPTIONS } from "@/lib/outreach-types";
@@ -283,6 +284,7 @@ export function CandidateDetail({
   templates = [],
   matchResults: initialMatchResults = [],
   availableJRs = [],
+  comments: initialComments = [],
 }: {
   candidate: Candidate;
   technologies: Tech[];
@@ -293,6 +295,7 @@ export function CandidateDetail({
   templates?: EmailTemplate[];
   matchResults?: AIMatchResult[];
   availableJRs?: { id: string; jr_number: string | null; position_name: string | null }[];
+  comments?: Comment[];
 }) {
   const [c, setC] = useState<Candidate>(initialCandidate);
   const [interviews, setInterviews] = useState<Interview[]>(initialInterviews);
@@ -1004,6 +1007,13 @@ export function CandidateDetail({
                 activities={activities}
                 entityType="candidate"
                 className="mt-6"
+              />
+
+              {/* Comments */}
+              <CommentsSection
+                entityType="candidate"
+                entityId={c.id}
+                initialComments={initialComments}
               />
 
               {/* Metadata */}

@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { CandidateDetail } from "./candidate-detail";
-import type { CandidateLookupData, Interview } from "@/lib/types";
+import type { CandidateLookupData, Interview, Comment } from "@/lib/types";
 import type { ActivityLogEntry } from "@/components/activity-timeline";
 import type { EmailTemplate, CandidateCommunication } from "@/lib/outreach-types";
 import type { AIMatchResult } from "@/lib/ai-match-types";
@@ -12,7 +12,7 @@ async function getCandidate(id: string) {
   const supabase = await createClient();
 
   // Fetch candidate + technologies + interviews + activity + lookup tables in parallel
-  const [candidateRes, techRes, interviewsRes, activityRes, teamRes, jrRes, commsRes, templatesRes, matchRes] = await Promise.all([
+  const [candidateRes, techRes, interviewsRes, activityRes, teamRes, jrRes, commsRes, templatesRes, matchRes, commentsRes] = await Promise.all([
     supabase.from("candidates").select("*").eq("id", id).single(),
     supabase
       .from("candidate_technologies")
@@ -46,6 +46,12 @@ async function getCandidate(id: string) {
       .select("*, job_requisitions(jr_number, position_name_text)")
       .eq("candidate_id", id)
       .order("overall_score", { ascending: false }),
+    supabase
+      .from("comments")
+      .select("*, author:profiles!author_id(full_name, email)")
+      .eq("entity_type", "candidate")
+      .eq("entity_id", id)
+      .order("created_at", { ascending: true }),
   ]);
 
   if (candidateRes.error || !candidateRes.data) return null;
@@ -83,6 +89,7 @@ async function getCandidate(id: string) {
       jr_number: j.jr_number,
       position_name: j.position_name_text,
     })),
+    comments: (commentsRes.data as Comment[]) || [],
   };
 }
 
@@ -107,6 +114,7 @@ export default async function CandidateDetailPage({
       templates={result.templates}
       matchResults={result.matchResults}
       availableJRs={result.availableJRs}
+      comments={result.comments}
     />
   );
 }

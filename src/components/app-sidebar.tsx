@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Users, Briefcase, BarChart3, Send, Shield, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { NotificationBell } from "@/components/notification-bell";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -167,7 +168,10 @@ export function AppSidebar({ user }: { user: AuthUser }) {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {!collapsed && <ThemeToggle className="w-full justify-center" />}
+          <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-center gap-1")}>
+            <NotificationBell />
+            {!collapsed && <ThemeToggle />}
+          </div>
 
           <Tooltip>
             <TooltipTrigger asChild>

@@ -26,10 +26,11 @@ import {
 } from "@/components/ui/table";
 import { InlineEdit } from "@/components/ui/inline-edit";
 import { getStageForStatus, getStageName } from "@/lib/types";
-import type { JobRequisition, JRLookupData, PipelineStage } from "@/lib/types";
+import type { JobRequisition, JRLookupData, PipelineStage, Comment } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { ActivityTimeline, type ActivityLogEntry } from "@/components/activity-timeline";
+import { CommentsSection } from "@/components/comments-section";
 import type { AIMatchResult, MatchWeights } from "@/lib/ai-match-types";
 import { scoreColor, DEFAULT_MATCH_WEIGHTS } from "@/lib/ai-match-types";
 import { useAuth } from "@/lib/auth-context";
@@ -69,12 +70,14 @@ export function JRDetail({
   activities,
   lookups,
   matchResults: initialMatchResults = [],
+  comments: initialComments = [],
 }: {
   jr: JobRequisition;
   taggedCandidates: any[];
   activities: ActivityLogEntry[];
   lookups: JRLookupData;
   matchResults?: AIMatchResult[];
+  comments?: Comment[];
 }) {
   const [jr, setJr] = useState<JobRequisition>(initialJr);
   const [matchResults, setMatchResults] = useState<AIMatchResult[]>(initialMatchResults);
@@ -549,6 +552,13 @@ export function JRDetail({
               <ActivityTimeline
                 activities={activities}
                 entityType="job_requisition"
+              />
+
+              {/* Comments */}
+              <CommentsSection
+                entityType="job_requisition"
+                entityId={jr.id}
+                initialComments={initialComments}
               />
 
               {/* ── Metadata (read-only) ── */}

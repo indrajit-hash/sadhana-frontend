@@ -173,6 +173,33 @@ export interface JRLookupData {
   cnxRecruiters: LookupOption[];
 }
 
+export interface Comment {
+  id: string;
+  organization_id: string;
+  entity_type: "candidate" | "job_requisition";
+  entity_id: string;
+  body: string;
+  author_id: string;
+  created_at: string;
+  updated_at: string;
+  author?: { full_name: string | null; email: string | null } | null;
+}
+
+export interface AppNotification {
+  id: string;
+  organization_id: string;
+  recipient_id: string;
+  type: "comment";
+  entity_type: "candidate" | "job_requisition";
+  entity_id: string;
+  comment_id: string | null;
+  actor_id: string;
+  read: boolean;
+  created_at: string;
+  actor?: { full_name: string | null; email: string | null } | null;
+  entity_name?: string;
+}
+
 export interface CnxRecruiter {
   id: string;
   organization_id: string;
