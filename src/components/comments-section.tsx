@@ -72,12 +72,17 @@ export function CommentsSection({ entityType, entityId, initialComments }: Comme
           body: trimmed,
           author_id: user.id,
         })
-        .select("*, author:profiles!author_id(full_name, email)")
+        .select()
         .single();
 
       if (error) throw error;
 
-      setComments((prev) => [...prev, data as Comment]);
+      // Build the comment with author info from current user context
+      const newComment: Comment = {
+        ...data,
+        author: { full_name: user.displayName, email: user.email },
+      };
+      setComments((prev) => [...prev, newComment]);
       setBody("");
 
       // Fan out notifications to other org members
