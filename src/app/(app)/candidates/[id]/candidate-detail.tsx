@@ -19,6 +19,8 @@ import {
   Loader2,
   Sparkles,
   Send,
+  ImagePlus,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -107,6 +109,123 @@ function SectionCard({ children, className }: { children: React.ReactNode; class
   return (
     <div className={`rounded-lg border border-border bg-card p-4 ${className ?? ""}`}>
       {children}
+    </div>
+  );
+}
+
+// ─── Screenshot Upload ───
+function ScreenshotUpload({
+  label,
+  fieldName,
+  value,
+  candidateId,
+  onSaved,
+}: {
+  label: string;
+  fieldName: string;
+  value: string | null;
+  candidateId: string;
+  onSaved: (fieldName: string, url: string | null) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File too large. Maximum 5MB.");
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please upload an image file (PNG, JPG, etc.).");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath = `${candidateId}/${fieldName}/${Date.now()}-${sanitizedName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("screenshots")
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("screenshots")
+        .getPublicUrl(filePath);
+
+      await supabase
+        .from("candidates")
+        .update({ [fieldName]: urlData.publicUrl })
+        .eq("id", candidateId);
+
+      onSaved(fieldName, urlData.publicUrl);
+      toast.success(`${label} uploaded`);
+    } catch (err) {
+      console.error("Screenshot upload error:", err);
+      toast.error("Failed to upload screenshot");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemove = async () => {
+    try {
+      await supabase
+        .from("candidates")
+        .update({ [fieldName]: null })
+        .eq("id", candidateId);
+      onSaved(fieldName, null);
+      toast.success(`${label} removed`);
+    } catch {
+      toast.error("Failed to remove screenshot");
+    }
+  };
+
+  const imageUrl = value && (value.startsWith("http://") || value.startsWith("https://")) ? value : null;
+
+  return (
+    <div className="py-2.5 border-b border-border/50 last:border-0">
+      <p className="text-xs font-medium text-muted-foreground mb-1.5">{label}</p>
+      {imageUrl ? (
+        <div className="flex items-start gap-2">
+          <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="block group">
+            <img
+              src={imageUrl}
+              alt={label}
+              className="h-20 max-w-[160px] rounded border border-border object-cover transition-opacity group-hover:opacity-80"
+            />
+          </a>
+          <button
+            onClick={handleRemove}
+            className="mt-0.5 rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+            title="Remove"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : (
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary">
+          {uploading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <ImagePlus className="h-3.5 w-3.5" />
+          )}
+          {uploading ? "Uploading…" : "Upload screenshot"}
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleUpload}
+            disabled={uploading}
+          />
+        </label>
+      )}
     </div>
   );
 }
@@ -231,6 +350,30 @@ export function CandidateDetail({
       return false;
     }
     toast.success("Updated");
+
+    // Auto-populate CNX fields when tagged to a CNX JR
+    if (fieldName === "suitable_for_jr" && typeof value === "string" && value.toUpperCase().includes("CNX")) {
+      const { data: jr } = await supabase
+        .from("job_requisitions")
+        .select("cnx_comp_grade, cnx_requisition_id, cnx_job_function, cnx_workday_link, cnx_process")
+        .ilike("jr_number", value.trim())
+        .single();
+
+      if (jr) {
+        const cnxUpdates: Record<string, string | null> = {};
+        if (jr.cnx_comp_grade) cnxUpdates.cnx_comp_grade = jr.cnx_comp_grade;
+        if (jr.cnx_requisition_id) cnxUpdates.cnx_requisition_id = jr.cnx_requisition_id;
+        if (jr.cnx_job_function) cnxUpdates.cnx_job_function = jr.cnx_job_function;
+        if (jr.cnx_workday_link) cnxUpdates.cnx_workday_link = jr.cnx_workday_link;
+        if (jr.cnx_process) cnxUpdates.cnx_pseudo_client = jr.cnx_process;
+
+        if (Object.keys(cnxUpdates).length > 0) {
+          await supabase.from("candidates").update(cnxUpdates).eq("id", c.id);
+          setC((cur) => ({ ...cur, ...cnxUpdates }));
+        }
+      }
+    }
+
     return true;
   };
 
@@ -818,8 +961,8 @@ export function CandidateDetail({
                     <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
                       <div>
                         <InlineEdit type="select" label="CNX Sourcing Status" fieldName="cnx_sourcing_status" value={c.cnx_sourcing_status} options={CNX_SOURCING_STATUS_OPTIONS} onSave={handleFieldSave} />
-                        <InlineEdit type="url" label="CNX Form Screenshots" fieldName="cnx_form_screenshots" value={c.cnx_form_screenshots} onSave={handleFieldSave} />
-                        <InlineEdit type="url" label="CNX AMCAT Screenshot" fieldName="cnx_amcat_screenshot" value={c.cnx_amcat_screenshot} onSave={handleFieldSave} />
+                        <ScreenshotUpload label="CNX Form Screenshots" fieldName="cnx_form_screenshots" value={c.cnx_form_screenshots} candidateId={c.id} onSaved={(f, url) => setC((cur) => ({ ...cur, [f]: url }))} />
+                        <ScreenshotUpload label="CNX AMCAT Screenshot" fieldName="cnx_amcat_screenshot" value={c.cnx_amcat_screenshot} candidateId={c.id} onSaved={(f, url) => setC((cur) => ({ ...cur, [f]: url }))} />
                       </div>
                       <div>
                         <InlineEdit type="text" label="CNX Comp Grade" fieldName="cnx_comp_grade" value={c.cnx_comp_grade} onSave={handleFieldSave} readOnly />
