@@ -355,7 +355,7 @@ export function CandidateDetail({
     if (fieldName === "suitable_for_jr" && typeof value === "string" && value.toUpperCase().includes("CNX")) {
       const { data: jr } = await supabase
         .from("job_requisitions")
-        .select("cnx_comp_grade, cnx_requisition_id, cnx_job_function, cnx_workday_link, cnx_process")
+        .select("cnx_comp_grade, cnx_requisition_id, cnx_job_function, cnx_workday_link, cnx_process, cnx_recruiter_id")
         .ilike("jr_number", value.trim())
         .single();
 
@@ -366,6 +366,16 @@ export function CandidateDetail({
         if (jr.cnx_job_function) cnxUpdates.cnx_job_function = jr.cnx_job_function;
         if (jr.cnx_workday_link) cnxUpdates.cnx_workday_link = jr.cnx_workday_link;
         if (jr.cnx_process) cnxUpdates.cnx_pseudo_client = jr.cnx_process;
+
+        // Fetch recruiter name if JR has a cnx_recruiter_id
+        if (jr.cnx_recruiter_id) {
+          const { data: recruiter } = await supabase
+            .from("cnx_recruiters")
+            .select("name")
+            .eq("id", jr.cnx_recruiter_id)
+            .single();
+          if (recruiter?.name) cnxUpdates.cnx_recruiter = recruiter.name;
+        }
 
         if (Object.keys(cnxUpdates).length > 0) {
           await supabase.from("candidates").update(cnxUpdates).eq("id", c.id);

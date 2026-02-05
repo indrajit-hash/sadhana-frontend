@@ -135,6 +135,7 @@ export interface JobRequisition {
   cnx_entity: string | null;
   cnx_workday_link: string | null;
   cnx_amcat_link: string | null;
+  cnx_recruiter_id: string | null;
   // Financial
   revenue_impact: number | null;
   est_revenue_per_candidate: number | null;
@@ -169,6 +170,18 @@ export interface JRLookupData {
   clients: LookupOption[];
   endUserClients: LookupOption[];
   teamMembers: LookupOption[];
+  cnxRecruiters: LookupOption[];
+}
+
+export interface CnxRecruiter {
+  id: string;
+  organization_id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  status: "active" | "archived";
+  created_at: string;
+  updated_at: string;
 }
 
 export interface CandidateLookupData {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, Briefcase, BarChart3, Send, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
+import { LayoutDashboard, Users, Briefcase, BarChart3, Send, Shield, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import {
@@ -31,6 +31,7 @@ const NAV_ITEMS = [
   { href: "/jrs", label: "Requisitions", icon: Briefcase, shortcut: "2" },
   { href: "/analytics", label: "Analytics", icon: BarChart3, shortcut: "3" },
   { href: "/outreach", label: "Outreach", icon: Send, shortcut: "4" },
+  { href: "/admin", label: "Admin", icon: Shield, shortcut: "5" },
 ];
 
 export function AppSidebar({ user }: { user: AuthUser }) {

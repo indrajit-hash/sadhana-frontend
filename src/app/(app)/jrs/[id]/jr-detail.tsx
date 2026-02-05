@@ -437,6 +437,14 @@ export function JRDetail({
                   <SectionCard>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
                       <InlineEdit
+                        type="select"
+                        label="CNX Recruiter"
+                        fieldName="cnx_recruiter_id"
+                        value={jr.cnx_recruiter_id}
+                        options={lookups.cnxRecruiters}
+                        onSave={handleFieldSave}
+                      />
+                      <InlineEdit
                         type="text"
                         label="CNX Requisition ID"
                         fieldName="cnx_requisition_id"

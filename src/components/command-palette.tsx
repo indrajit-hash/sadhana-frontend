@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { LayoutDashboard, Users, Briefcase, BarChart3, Send, FileText, Search } from "lucide-react";
+import { LayoutDashboard, Users, Briefcase, BarChart3, Send, FileText, Shield, Search } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -31,7 +31,7 @@ export function CommandPalette() {
         setOpen((prev) => !prev);
       }
       // Number shortcuts for navigation
-      if (!open && ["0", "1", "2", "3", "4"].includes(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!open && ["0", "1", "2", "3", "4", "5"].includes(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const target = e.target as HTMLElement;
         if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
         if (e.key === "0") router.push("/dashboard");
@@ -39,6 +39,7 @@ export function CommandPalette() {
         if (e.key === "2") router.push("/jrs");
         if (e.key === "3") router.push("/analytics");
         if (e.key === "4") router.push("/outreach");
+        if (e.key === "5") router.push("/admin");
       }
     };
     document.addEventListener("keydown", down);
@@ -201,6 +202,15 @@ export function CommandPalette() {
           >
             <FileText className="mr-2 h-4 w-4" />
             Email Templates
+          </CommandItem>
+          <CommandItem
+            onSelect={() => {
+              router.push("/admin");
+              setOpen(false);
+            }}
+          >
+            <Shield className="mr-2 h-4 w-4" />
+            Admin
           </CommandItem>
         </CommandGroup>
       </CommandList>

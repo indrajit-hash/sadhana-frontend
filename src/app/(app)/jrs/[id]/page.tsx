@@ -11,7 +11,7 @@ async function getJR(id: string) {
   const supabase = await createClient();
 
   // Fetch JR + activity + lookup tables in parallel
-  const [jrRes, activityRes, statusesRes, clientsRes, eucRes, teamRes] = await Promise.all([
+  const [jrRes, activityRes, statusesRes, clientsRes, eucRes, teamRes, cnxRecRes] = await Promise.all([
     supabase.from("job_requisitions").select("*").eq("id", id).single(),
     supabase
       .from("activity_log")
@@ -23,6 +23,7 @@ async function getJR(id: string) {
     supabase.from("clients").select("id, name").order("name"),
     supabase.from("end_user_clients").select("id, name").order("name"),
     supabase.from("team_members").select("id, first_name, last_name").order("first_name"),
+    supabase.from("cnx_recruiters").select("id, name").eq("status", "active").order("name"),
   ]);
 
   if (jrRes.error || !jrRes.data) return null;
@@ -59,6 +60,7 @@ async function getJR(id: string) {
     clients: (clientsRes.data ?? []).map((c) => ({ value: c.id, label: c.name })),
     endUserClients: (eucRes.data ?? []).map((e) => ({ value: e.id, label: e.name })),
     teamMembers: (teamRes.data ?? []).map((t: any) => ({ value: t.id, label: `${t.first_name || ""} ${t.last_name || ""}`.trim() })),
+    cnxRecruiters: (cnxRecRes.data ?? []).map((r: any) => ({ value: r.id, label: r.name })),
   };
 
   return {
