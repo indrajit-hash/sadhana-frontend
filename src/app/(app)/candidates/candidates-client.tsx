@@ -7,8 +7,6 @@ import {
   Filter,
   ChevronDown,
   MapPin,
-  Clock,
-  ExternalLink,
   Plus,
   Download,
   Loader2,
@@ -847,13 +845,16 @@ export function CandidatesClient({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="w-[240px] pl-6">Name</TableHead>
-              <TableHead className="w-[180px]">Skills</TableHead>
-              <TableHead className="w-[130px]">Location</TableHead>
-              <TableHead className="w-[80px] text-right">Exp</TableHead>
-              <TableHead className="w-[100px]">Stage</TableHead>
-              <TableHead className="w-[120px]">Source</TableHead>
-              <TableHead className="w-[60px]"></TableHead>
+              <TableHead className="w-[200px] pl-6">Name</TableHead>
+              <TableHead className="w-[110px]">Phone</TableHead>
+              <TableHead className="w-[130px]">Tagged JR</TableHead>
+              <TableHead className="w-[110px]">Location</TableHead>
+              <TableHead className="w-[60px] text-right">Exp</TableHead>
+              <TableHead className="w-[80px] text-right">CTC</TableHead>
+              <TableHead className="w-[70px] text-right">Notice</TableHead>
+              <TableHead className="w-[90px]">Stage</TableHead>
+              <TableHead className="w-[100px]">Source</TableHead>
+              <TableHead className="w-[160px]">Skills</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -874,13 +875,81 @@ export function CandidatesClient({
                       href={`/candidates/${c.id}`}
                       className="flex flex-col"
                     >
-                      <span className="font-medium text-foreground group-hover:text-primary transition-colors truncate max-w-[220px]">
+                      <span className="font-medium text-foreground group-hover:text-primary transition-colors truncate max-w-[180px]">
                         {name}
                       </span>
-                      <span className="text-xs text-muted-foreground truncate max-w-[220px]">
+                      <span className="text-xs text-muted-foreground truncate max-w-[180px]">
                         {c.email || "No email"}
                       </span>
                     </Link>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-xs text-muted-foreground truncate block max-w-[100px]">
+                      {c.phone || "\u2014"}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    {c.suitable_for_jr ? (
+                      <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium bg-secondary text-secondary-foreground truncate max-w-[120px]">
+                        {c.suitable_for_jr}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground/50">&mdash;</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {c.city_of_residence ? (
+                      <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        <span className="truncate max-w-[80px]">
+                          {c.city_of_residence}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground/50">&mdash;</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {c.years_experience != null && c.years_experience > 0 ? (
+                      <span className="text-sm text-muted-foreground">
+                        {c.years_experience}y
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground/50">
+                        &mdash;
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {c.current_ctc_lpa != null && c.current_ctc_lpa > 0 ? (
+                      <span className="text-sm text-muted-foreground">
+                        {c.current_ctc_lpa}L
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground/50">&mdash;</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {c.notice_period_days != null && c.notice_period_days > 0 ? (
+                      <span className="text-sm text-muted-foreground">
+                        {c.notice_period_days}d
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground/50">&mdash;</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] font-medium ${STAGE_COLORS[stage]}`}
+                    >
+                      {getStageName(stage)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-xs text-muted-foreground truncate block max-w-[90px]">
+                      {c.source_name || "\u2014"}
+                    </span>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
@@ -896,56 +965,6 @@ export function CandidatesClient({
                         <span className="text-[10px] text-muted-foreground">
                           +{skills.length - 3}
                         </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {c.city_of_residence && (
-                      <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <MapPin className="h-3 w-3 shrink-0" />
-                        <span className="truncate max-w-[100px]">
-                          {c.city_of_residence}
-                        </span>
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {c.years_experience != null && c.years_experience > 0 ? (
-                      <div className="flex items-center justify-end gap-1 text-sm text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        {c.years_experience}y
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground/50">
-                        &mdash;
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] font-medium ${STAGE_COLORS[stage]}`}
-                    >
-                      {getStageName(stage)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground truncate block max-w-[100px]">
-                      {c.source_name || "\u2014"}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      {c.linkedin_url && (
-                        <a
-                          href={c.linkedin_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="p-1 rounded hover:bg-accent"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-                        </a>
                       )}
                     </div>
                   </TableCell>
