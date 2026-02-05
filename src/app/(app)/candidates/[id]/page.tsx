@@ -48,7 +48,7 @@ async function getCandidate(id: string) {
       .order("overall_score", { ascending: false }),
     supabase
       .from("comments")
-      .select("*, author:profiles!author_id(full_name, email)")
+      .select("*")
       .eq("entity_type", "candidate")
       .eq("entity_id", id)
       .order("created_at", { ascending: true }),
@@ -89,8 +89,20 @@ async function getCandidate(id: string) {
       jr_number: j.jr_number,
       position_name: j.position_name_text,
     })),
-    comments: (commentsRes.data as Comment[]) || [],
+    comments: await enrichCommentAuthors(supabase, (commentsRes.data as Comment[]) || []),
   };
+}
+
+async function enrichCommentAuthors(supabase: any, comments: Comment[]): Promise<Comment[]> {
+  if (comments.length === 0) return comments;
+  const authorIds = [...new Set(comments.map((c) => c.author_id))];
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, full_name, email")
+    .in("id", authorIds);
+  const map = new Map<string, { full_name: string | null; email: string | null }>();
+  profiles?.forEach((p: any) => map.set(p.id, { full_name: p.full_name, email: p.email }));
+  return comments.map((c) => ({ ...c, author: map.get(c.author_id) ?? null }));
 }
 
 export default async function CandidateDetailPage({
