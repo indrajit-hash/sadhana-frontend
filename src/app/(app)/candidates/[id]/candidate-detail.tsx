@@ -1451,11 +1451,28 @@ export function CandidateDetail({
         candidate={{
           id: c.id,
           full_name: c.full_name,
+          first_name: c.first_name,
           email: c.email,
+          phone: c.phone,
+          city_of_residence: c.city_of_residence,
+          country_of_residence: c.country_of_residence,
+          years_experience: c.years_experience,
+          current_ctc_lpa: c.current_ctc_lpa,
+          expected_ctc_lpa: c.expected_ctc_lpa,
+          notice_period_days: c.notice_period_days,
+          tech_stack: c.tech_stack,
+          highest_qualification: c.highest_qualification,
+          linkedin_url: c.linkedin_url,
           position_name: c.position_name,
+          suitable_for_jr: c.suitable_for_jr,
           suitable_for_client: c.suitable_for_client,
           end_user_client: c.end_user_client,
           organization_id: c.organization_id,
+          // CNX-specific
+          cnx_workday_link: c.cnx_workday_link,
+          cnx_requisition_id: c.cnx_requisition_id,
+          cnx_job_function: c.cnx_job_function,
+          cnx_comp_grade: c.cnx_comp_grade,
         }}
         templates={templates}
         suggestedCategory={outreachSuggestedCategory}

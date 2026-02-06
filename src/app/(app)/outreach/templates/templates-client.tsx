@@ -27,6 +27,7 @@ import type { EmailTemplate } from "@/lib/outreach-types";
 import {
   TEMPLATE_CATEGORY_LABELS,
   TEMPLATE_VARIABLES,
+  TEMPLATE_VARIABLE_CATEGORIES,
 } from "@/lib/outreach-types";
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -292,20 +293,33 @@ export function TemplatesClient({
                 placeholder="Hi {{candidate_name}},&#10;&#10;..."
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-y"
               />
-              <div className="mt-2 flex flex-wrap gap-2">
-                {TEMPLATE_VARIABLES.map((v) => (
-                  <button
-                    key={v.key}
-                    type="button"
-                    onClick={() =>
-                      setForm({ ...form, body: form.body + `{{${v.key}}}` })
-                    }
-                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
-                    title={v.description}
-                  >
-                    {`{{${v.key}}}`}
-                  </button>
-                ))}
+              <div className="mt-2 space-y-2">
+                {Object.entries(TEMPLATE_VARIABLE_CATEGORIES).map(([catKey, catLabel]) => {
+                  const varsInCat = TEMPLATE_VARIABLES.filter((v) => v.category === catKey);
+                  if (varsInCat.length === 0) return null;
+                  return (
+                    <div key={catKey}>
+                      <span className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider">
+                        {catLabel}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5 mt-1">
+                        {varsInCat.map((v) => (
+                          <button
+                            key={v.key}
+                            type="button"
+                            onClick={() =>
+                              setForm({ ...form, body: form.body + `{{${v.key}}}` })
+                            }
+                            className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                            title={v.description}
+                          >
+                            {`{{${v.key}}}`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

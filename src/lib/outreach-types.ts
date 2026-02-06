@@ -62,12 +62,43 @@ export const TEMPLATE_CATEGORY_LABELS: Record<string, string> = {
   general: "General",
 };
 
+// Template variable categories for organized display
+export const TEMPLATE_VARIABLE_CATEGORIES = {
+  personal: "Personal",
+  professional: "Professional",
+  context: "Context",
+  cnx: "Concentrix",
+} as const;
+
 export const TEMPLATE_VARIABLES = [
-  { key: "candidate_name", description: "Candidate's full name" },
-  { key: "position", description: "Position / JR name" },
-  { key: "company", description: "Client company name" },
-  { key: "recruiter_name", description: "Sending recruiter's name" },
+  // Personal
+  { key: "candidate_name", description: "Full name", category: "personal" },
+  { key: "first_name", description: "First name only", category: "personal" },
+  { key: "email", description: "Email address", category: "personal" },
+  { key: "phone", description: "Phone number", category: "personal" },
+  { key: "city", description: "City of residence", category: "personal" },
+  { key: "country", description: "Country of residence", category: "personal" },
+  // Professional
+  { key: "years_exp", description: "Years of experience", category: "professional" },
+  { key: "current_ctc", description: "Current CTC (LPA)", category: "professional" },
+  { key: "expected_ctc", description: "Expected CTC (LPA)", category: "professional" },
+  { key: "notice_period", description: "Notice period (days)", category: "professional" },
+  { key: "tech_stack", description: "Tech stack / skills", category: "professional" },
+  { key: "qualification", description: "Highest qualification", category: "professional" },
+  { key: "linkedin", description: "LinkedIn URL", category: "professional" },
+  // Context
+  { key: "position", description: "Position / JR name", category: "context" },
+  { key: "company", description: "Client company name", category: "context" },
+  { key: "recruiter_name", description: "Your name (sender)", category: "context" },
+  { key: "jr_number", description: "JR number", category: "context" },
+  // Concentrix-specific
+  { key: "cnx_workday_link", description: "CNX Workday application link", category: "cnx" },
+  { key: "cnx_requisition_id", description: "CNX Requisition ID", category: "cnx" },
+  { key: "cnx_job_function", description: "CNX Job Function", category: "cnx" },
+  { key: "cnx_comp_grade", description: "CNX Comp Grade", category: "cnx" },
 ] as const;
+
+export type TemplateVariableKey = (typeof TEMPLATE_VARIABLES)[number]["key"];
 
 export function replaceTemplateVariables(
   text: string,

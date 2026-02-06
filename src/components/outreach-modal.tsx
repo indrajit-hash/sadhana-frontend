@@ -29,11 +29,28 @@ interface OutreachModalProps {
   candidate: {
     id: string;
     full_name: string | null;
+    first_name: string | null;
     email: string | null;
+    phone: string | null;
+    city_of_residence: string | null;
+    country_of_residence: string | null;
+    years_experience: number | null;
+    current_ctc_lpa: number | null;
+    expected_ctc_lpa: number | null;
+    notice_period_days: number | null;
+    tech_stack: string | null;
+    highest_qualification: string | null;
+    linkedin_url: string | null;
     position_name: string | null;
+    suitable_for_jr: string | null;
     suitable_for_client: string | null;
     end_user_client: string | null;
     organization_id: string;
+    // CNX-specific
+    cnx_workday_link: string | null;
+    cnx_requisition_id: string | null;
+    cnx_job_function: string | null;
+    cnx_comp_grade: string | null;
   };
   templates: EmailTemplate[];
   onSent?: (communication: CandidateCommunication) => void;
@@ -55,10 +72,31 @@ export function OutreachModal({
   const [sending, setSending] = useState(false);
 
   const vars: Record<string, string> = {
+    // Personal
     candidate_name: candidate.full_name || "there",
+    first_name: candidate.first_name || candidate.full_name?.split(" ")[0] || "there",
+    email: candidate.email || "",
+    phone: candidate.phone || "",
+    city: candidate.city_of_residence || "",
+    country: candidate.country_of_residence || "",
+    // Professional
+    years_exp: candidate.years_experience?.toString() || "",
+    current_ctc: candidate.current_ctc_lpa?.toString() || "",
+    expected_ctc: candidate.expected_ctc_lpa?.toString() || "",
+    notice_period: candidate.notice_period_days?.toString() || "",
+    tech_stack: candidate.tech_stack || "",
+    qualification: candidate.highest_qualification || "",
+    linkedin: candidate.linkedin_url || "",
+    // Context
     position: candidate.position_name || "[Position]",
     company: candidate.suitable_for_client || candidate.end_user_client || "[Company]",
     recruiter_name: user.displayName || "Recruiter",
+    jr_number: candidate.suitable_for_jr || "",
+    // CNX-specific
+    cnx_workday_link: candidate.cnx_workday_link || "",
+    cnx_requisition_id: candidate.cnx_requisition_id || "",
+    cnx_job_function: candidate.cnx_job_function || "",
+    cnx_comp_grade: candidate.cnx_comp_grade || "",
   };
 
   // Auto-select a template matching suggestedCategory when modal opens
