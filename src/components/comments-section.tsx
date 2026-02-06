@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import type { Comment } from "@/lib/types";
+import { MentionAutocomplete, parseMentions, CommentBody } from "@/components/mention-autocomplete";
 
 const supabase = createClient();
 
@@ -64,6 +65,9 @@ export function CommentsSection({ entityType, entityId, initialComments }: Comme
 
     setSending(true);
     try {
+      // Parse mentions from the comment body
+      const { userIds: mentionedUserIds } = parseMentions(trimmed);
+
       const { data, error } = await supabase
         .from("comments")
         .insert({
@@ -85,17 +89,13 @@ export function CommentsSection({ entityType, entityId, initialComments }: Comme
       setComments((prev) => [...prev, newComment]);
       setBody("");
 
-      // Fan out notifications to other org members
-      const { data: members } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("organization_id", user.organizationId!)
-        .neq("id", user.id);
+      // Only notify mentioned users (excluding self)
+      const recipientIds = mentionedUserIds.filter((id) => id !== user.id);
 
-      if (members && members.length > 0) {
+      if (recipientIds.length > 0) {
         await supabase.from("notifications").insert(
-          members.map((m) => ({
-            recipient_id: m.id,
+          recipientIds.map((recipientId) => ({
+            recipient_id: recipientId,
             type: "comment" as const,
             entity_type: entityType,
             entity_id: entityId,
@@ -182,7 +182,7 @@ export function CommentsSection({ entityType, entityId, initialComments }: Comme
                       )}
                     </div>
                     <p className="text-sm text-foreground/90 whitespace-pre-wrap mt-0.5 leading-relaxed">
-                      {comment.body}
+                      <CommentBody text={comment.body} />
                     </p>
                   </div>
                 </div>
@@ -192,15 +192,22 @@ export function CommentsSection({ entityType, entityId, initialComments }: Comme
 
           {/* Input area */}
           <div className="flex gap-2">
-            <Textarea
-              ref={textareaRef}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Add a comment... (⌘+Enter to send)"
-              className="min-h-[60px] resize-none text-sm"
-              rows={2}
-            />
+            <div className="relative flex-1">
+              <Textarea
+                ref={textareaRef}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Add a comment... Use @ to mention (⌘+Enter to send)"
+                className="min-h-[60px] resize-none text-sm"
+                rows={2}
+              />
+              <MentionAutocomplete
+                textareaRef={textareaRef}
+                value={body}
+                onChange={setBody}
+              />
+            </div>
             <Button
               size="sm"
               onClick={handleSubmit}
