@@ -943,7 +943,7 @@ export function CandidatesClient({
                       variant="outline"
                       className={`text-[10px] font-medium ${STAGE_COLORS[stage]}`}
                     >
-                      {getStageName(stage)}
+                      {c.general_status || "New"}
                     </Badge>
                   </TableCell>
                   <TableCell>
