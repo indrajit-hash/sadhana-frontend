@@ -56,28 +56,51 @@ src/app/
 │   └── search/parse/       # POST: NL query → ParsedSearch JSON
 └── (app)/
     ├── layout.tsx           # App shell (sidebar + command palette)
+    ├── dashboard/
+    │   └── page.tsx + dashboard-client.tsx
     ├── candidates/
     │   ├── page.tsx + candidates-client.tsx
     │   ├── [id]/page.tsx + candidate-detail.tsx
     │   └── new/page.tsx
-    └── jrs/
-        ├── page.tsx + jrs-client.tsx
-        ├── [id]/page.tsx + jr-detail.tsx
-        └── new/page.tsx
+    ├── jrs/
+    │   ├── page.tsx + jrs-client.tsx
+    │   ├── [id]/page.tsx + jr-detail.tsx
+    │   └── new/page.tsx
+    ├── analytics/
+    │   └── page.tsx + analytics-client.tsx
+    ├── outreach/
+    │   ├── page.tsx
+    │   └── templates/page.tsx
+    └── admin/
+        ├── layout.tsx       # Inner sidebar (ADMIN_NAV)
+        └── cnx-recruiters/  # CRUD for Concentrix recruiter contacts
 ```
 
 ### Key Libraries
 
 ```
 src/lib/
-├── supabase.ts        # Singleton Supabase client (createClient)
-├── types.ts           # Candidate, JR, Tech interfaces + PIPELINE_STAGES mapping + CANDIDATE_COLUMNS
+├── supabase/
+│   ├── client.ts      # Browser Supabase client (createClient)
+│   └── server.ts      # Server Supabase client (createClient with cookies)
+├── auth-context.tsx   # AuthUser type + useAuth() hook (id, email, displayName, role, organizationId)
+├── types.ts           # Candidate, JR, Tech, Comment, AppNotification, CnxRecruiter interfaces
 ├── search-types.ts    # ParsedSearch interface + JSON schema for NL search
 ├── ai-match-types.ts  # AIMatchResult, MatchWeights, scoreColor() for AI matching
 ├── llm-utils.ts       # Shared LLM utilities (extractJson — handles think tags, fences, raw JSON)
 ├── activity-log.ts    # logActivity() helper for activity_log table
 ├── outreach-types.ts  # Email template + communication types
 └── utils.ts           # cn() — clsx + tailwind-merge
+
+src/components/
+├── app-sidebar.tsx       # Main sidebar with nav, user menu, NotificationBell, ThemeToggle
+├── command-palette.tsx   # ⌘K command palette
+├── activity-timeline.tsx # Polymorphic activity log display
+├── comments-section.tsx  # Flat comment thread (add/delete, Cmd+Enter, notification fan-out)
+├── notification-bell.tsx # Bell icon + popover with notification list (30s polling)
+├── inline-edit.tsx       # Click-to-edit fields (text, number, select, date, textarea)
+├── theme-toggle.tsx      # Dark/Light/System toggle
+└── ui/                   # shadcn/ui primitives (don't modify directly)
 ```
 
 ## Conventions
@@ -90,12 +113,21 @@ src/lib/
 
 ### Supabase Queries
 
-- Use the singleton `supabase` client from `@/lib/supabase`
+- Server-side: `createClient()` from `@/lib/supabase/server` (uses cookies)
+- Client-side: `createClient()` from `@/lib/supabase/client` (browser singleton)
 - Use `CANDIDATE_COLUMNS` constant for list queries (excludes `resume_text` to avoid large payloads)
 - Detail pages use `select("*")` to get all fields including `resume_text`
 - Pagination via `.range()` with 100 items per page
 - Search via `.or()` with ILIKE across multiple columns
 - Error handling: destructure `{ data, error, count }`, check for null/error, cast types
+
+### Profiles Table (CRITICAL)
+
+- **Column:** `display_name` (NOT `full_name`) — no `email` column
+- Email is only in `auth.users`, not in `profiles`
+- For PostgREST joins: use alias `profiles!actor_id(full_name:display_name)` to map to existing interfaces
+- For direct queries: `.select("id, display_name")` and map `display_name` → `full_name` in code
+- **PostgREST schema cache:** New table FK relationships may not be recognized immediately. Avoid FK join hints on new tables — use plain `.select("*")` and resolve related data with separate queries.
 
 ### Styling
 
@@ -149,11 +181,14 @@ src/lib/
 | technologies | 383 | Reference table |
 | clients | 42 | Reference table |
 | demand_status_definitions | 13 | JR status lookup (status_name, sort_order) |
-| profiles | ~20 | User profiles, filter by is_team_member for sourcers |
+| profiles | ~20 | User profiles (display_name, role, organization_id, team_member_id) |
 | activity_log | growing | Polymorphic audit log (entity_type + entity_id) |
 | ai_match_results | growing | AI candidate-JR scores, UNIQUE(candidate_id, job_requisition_id) |
 | candidate_communications | growing | Email outreach tracking |
 | email_templates | ~10 | Reusable email templates with variable placeholders |
+| comments | growing | Flat comments on candidates/JRs (entity_type + entity_id) |
+| notifications | growing | In-app notifications (recipient-scoped RLS) |
+| cnx_recruiters | ~10 | Concentrix recruiter contacts (name, email, phone, status) |
 
 ### Important Fields
 
@@ -188,6 +223,11 @@ CREATE POLICY "table_insert" ON table FOR INSERT WITH CHECK (organization_id = g
 CREATE POLICY "table_update" ON table FOR UPDATE USING (...) WITH CHECK (...);
 CREATE POLICY "table_delete" ON table FOR DELETE USING (...);
 ```
+
+**Variants:**
+- `comments` — org-scoped read, author-scoped update/delete (`author_id = auth.uid()`)
+- `notifications` — recipient-scoped select/update (`recipient_id = auth.uid()`), org-scoped insert
+- Always add `DEFAULT get_user_org_id()` on `organization_id` so client-side inserts work
 
 ## NL Search
 
