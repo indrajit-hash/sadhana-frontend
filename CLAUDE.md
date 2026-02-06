@@ -96,7 +96,8 @@ src/components/
 ├── app-sidebar.tsx       # Main sidebar with nav, user menu, NotificationBell, ThemeToggle
 ├── command-palette.tsx   # ⌘K command palette
 ├── activity-timeline.tsx # Polymorphic activity log display
-├── comments-section.tsx  # Flat comment thread (add/delete, Cmd+Enter, notification fan-out)
+├── comments-section.tsx  # Flat comment thread with @mentions (add/delete, Cmd+Enter, mention autocomplete)
+├── mention-autocomplete.tsx # @mention autocomplete dropdown + parseMentions() + CommentBody renderer
 ├── notification-bell.tsx # Bell icon + popover with notification list (30s polling)
 ├── inline-edit.tsx       # Click-to-edit fields (text, number, select, date, textarea)
 ├── theme-toggle.tsx      # Dark/Light/System toggle
@@ -153,6 +154,11 @@ src/components/
 - Client components: try/catch with graceful fallback (especially NL search → keyword search)
 - API routes: return JSON error responses with appropriate status codes
 - Supabase errors: check for null data and error objects, fall back to empty arrays
+
+### TypeScript Gotchas
+
+- **JSX.Element not available:** Use `React.ReactNode` for component/element arrays, not `JSX.Element`. Import React explicitly: `import React from "react"`
+- **Mention format:** Comments store mentions as `@[Display Name](user_id)` — parsed by `CommentBody` component
 
 ### State & Interactivity
 
