@@ -147,15 +147,6 @@ export function JRsClient({
     [writeFilters]
   );
 
-  // Fetch with URL params on mount if any filters present
-  const hasInitFilters = useRef(Object.keys(initParams).length > 0);
-  useEffect(() => {
-    if (hasInitFilters.current) {
-      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, 0, sortField, sortAsc);
-    }
-    // Only run once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads

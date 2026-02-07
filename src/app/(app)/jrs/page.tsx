@@ -3,19 +3,81 @@ import { JRsClient } from "./jrs-client";
 
 export const dynamic = "force-dynamic";
 
-async function getJRsAndLookups() {
+const JR_COLUMNS = "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_at";
+
+type SortField = "created_at" | "priority" | "target_closure_date";
+
+async function getJRsAndLookups(params: Record<string, string | string[] | undefined>) {
   const supabase = await createClient();
+
+  // Parse URL filter params
+  const q = typeof params.q === "string" ? params.q : "";
+  const statusParam = typeof params.status === "string" ? params.status : "";
+  const priorityParam = typeof params.priority === "string" ? params.priority : "";
+  const clientParam = typeof params.client === "string" ? params.client : "";
+  const publishedParam = typeof params.published === "string" ? params.published : "";
+  const naukriParam = typeof params.naukri === "string" ? params.naukri : "";
+  const sortField = (typeof params.sort === "string" ? params.sort : "created_at") as SortField;
+  const sortAsc = params.asc === "true";
+
+  // Build filtered query
+  let builder = supabase.from("job_requisitions").select(JR_COLUMNS);
+
+  if (q.length >= 2) {
+    builder = builder.or(
+      `jr_number.ilike.%${q}%,position_name_text.ilike.%${q}%,mandatory_technologies.ilike.%${q}%,preferred_cities.ilike.%${q}%`
+    );
+  }
+  if (statusParam) {
+    const ids = statusParam.split(",").filter(Boolean);
+    if (ids.length > 0) builder = builder.in("status_id", ids);
+  }
+  if (priorityParam) {
+    const priorities = priorityParam.split(",").map(Number).filter((n) => !isNaN(n));
+    if (priorities.length > 0) builder = builder.in("priority", priorities);
+  }
+  if (clientParam) {
+    const ids = clientParam.split(",").filter(Boolean);
+    if (ids.length > 0) builder = builder.in("client_id", ids);
+  }
+  if (publishedParam === "true") builder = builder.eq("published_on_website", true);
+  if (publishedParam === "false") builder = builder.eq("published_on_website", false);
+  if (naukriParam) {
+    const vals = naukriParam.split(",").filter(Boolean);
+    if (vals.length > 0) builder = builder.in("naukri_post_status", vals);
+  }
+
+  // Count query with same filters
+  let countBuilder = supabase.from("job_requisitions").select("*", { count: "exact", head: true });
+  if (q.length >= 2) {
+    countBuilder = countBuilder.or(
+      `jr_number.ilike.%${q}%,position_name_text.ilike.%${q}%,mandatory_technologies.ilike.%${q}%,preferred_cities.ilike.%${q}%`
+    );
+  }
+  if (statusParam) {
+    const ids = statusParam.split(",").filter(Boolean);
+    if (ids.length > 0) countBuilder = countBuilder.in("status_id", ids);
+  }
+  if (priorityParam) {
+    const priorities = priorityParam.split(",").map(Number).filter((n) => !isNaN(n));
+    if (priorities.length > 0) countBuilder = countBuilder.in("priority", priorities);
+  }
+  if (clientParam) {
+    const ids = clientParam.split(",").filter(Boolean);
+    if (ids.length > 0) countBuilder = countBuilder.in("client_id", ids);
+  }
+  if (publishedParam === "true") countBuilder = countBuilder.eq("published_on_website", true);
+  if (publishedParam === "false") countBuilder = countBuilder.eq("published_on_website", false);
+  if (naukriParam) {
+    const vals = naukriParam.split(",").filter(Boolean);
+    if (vals.length > 0) countBuilder = countBuilder.in("naukri_post_status", vals);
+  }
+
   const [dataRes, countRes, statusesRes, clientsRes] = await Promise.all([
-    supabase
-      .from("job_requisitions")
-      .select(
-        "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_at"
-      )
-      .order("created_at", { ascending: false })
+    builder
+      .order(sortField, { ascending: sortAsc, nullsFirst: false })
       .limit(100),
-    supabase
-      .from("job_requisitions")
-      .select("*", { count: "exact", head: true }),
+    countBuilder,
     supabase
       .from("demand_status_definitions")
       .select("id, status_name, sort_order")
@@ -34,8 +96,13 @@ async function getJRsAndLookups() {
   };
 }
 
-export default async function JRsPage() {
-  const { jrs, totalCount, statuses, clients } = await getJRsAndLookups();
+export default async function JRsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const { jrs, totalCount, statuses, clients } = await getJRsAndLookups(params);
   return (
     <JRsClient
       initialJRs={jrs}

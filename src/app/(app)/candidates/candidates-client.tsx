@@ -178,14 +178,6 @@ export function CandidatesClient({
     [writeFilters]
   );
 
-  // Fetch with URL params on mount if any filters present
-  const hasInitFilters = useRef(Object.keys(initParams).length > 0);
-  useEffect(() => {
-    if (hasInitFilters.current) {
-      fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads

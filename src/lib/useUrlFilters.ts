@@ -3,13 +3,12 @@
 import { useEffect, useRef, useCallback } from "react";
 
 /**
- * Serializes filter state to URL search params and restores on popstate (back/forward).
+ * Syncs filter state to URL search params via replaceState and restores on popstate.
  *
  * Usage:
- *   const { writeFilters, readFilters } = useUrlFilters(onPopState);
+ *   const { writeFilters } = useUrlFilters(onPopState);
  *
- * - Call writeFilters(filters) whenever filter state changes (uses replaceState, no history entry)
- * - readFilters() returns current URL params as a record — call once on mount to initialize state
+ * - Call writeFilters(filters) whenever filter state changes (replaceState, no new history entry)
  * - onPopState callback fires on browser back/forward with the restored params
  */
 
@@ -18,8 +17,6 @@ type FilterRecord = Record<string, string>;
 export function useUrlFilters(onPopState: (params: FilterRecord) => void) {
   const onPopStateRef = useRef(onPopState);
   onPopStateRef.current = onPopState;
-  const initialized = useRef(false);
-
   // Listen for back/forward navigation
   useEffect(() => {
     const handler = () => {
@@ -30,14 +27,10 @@ export function useUrlFilters(onPopState: (params: FilterRecord) => void) {
     return () => window.removeEventListener("popstate", handler);
   }, []);
 
-  // Read current URL params (call once on mount)
-  const readFilters = useCallback((): FilterRecord => {
-    return Object.fromEntries(new URLSearchParams(window.location.search));
-  }, []);
-
-  // Write filters to URL without creating a history entry.
-  // On FIRST call, uses pushState so the filtered URL becomes a distinct history entry
-  // that back-button can return to. Subsequent calls use replaceState to avoid flooding history.
+  // Write filters to URL by updating the current history entry.
+  // Always uses replaceState (never pushState) to avoid creating entries that
+  // lack Next.js internal routing state — pushState(null, ...) breaks App Router
+  // back/forward because Next.js doesn't recognize entries with null state.
   const writeFilters = useCallback((filters: FilterRecord) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) {
@@ -48,16 +41,11 @@ export function useUrlFilters(onPopState: (params: FilterRecord) => void) {
     const search = params.toString();
     const url = search ? `${window.location.pathname}?${search}` : window.location.pathname;
 
-    if (!initialized.current) {
-      // First filter action: push so there's a history entry to come back to
-      initialized.current = true;
-      window.history.pushState(null, "", url);
-    } else {
-      window.history.replaceState(null, "", url);
-    }
+    // Preserve window.history.state so Next.js recognizes this entry on popstate
+    window.history.replaceState(window.history.state, "", url);
   }, []);
 
-  return { readFilters, writeFilters };
+  return { writeFilters };
 }
 
 // --- Serialization helpers ---
