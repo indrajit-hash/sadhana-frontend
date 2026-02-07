@@ -371,7 +371,7 @@ export function CandidateDetail({
 
   // Auto-populate CNX fields on mount if tagged to a CNX JR but fields are empty
   useEffect(() => {
-    if (isCnx && c.suitable_for_jr && !c.cnx_comp_grade) {
+    if (isCnx && c.suitable_for_jr && (!c.cnx_comp_grade || !c.cnx_workday_link)) {
       syncCnxFieldsFromJR(c.suitable_for_jr);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -104,5 +104,5 @@ export function replaceTemplateVariables(
   text: string,
   vars: Record<string, string>
 ): string {
-  return text.replace(/\{\{(\w+)\}\}/g, (match, key) => vars[key] || match);
+  return text.replace(/\{\{(\w+)\}\}/g, (match, key) => key in vars ? vars[key] : match);
 }
