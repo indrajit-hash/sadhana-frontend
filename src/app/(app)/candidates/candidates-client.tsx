@@ -56,7 +56,8 @@ const supabase = createClient();
 
 interface Sourcer {
   id: string;
-  full_name: string | null;
+  first_name: string | null;
+  last_name: string | null;
 }
 
 interface ClientLookup {
@@ -194,7 +195,8 @@ export function CandidatesClient({
   pageRef.current = page;
 
   // Build sourcer lookup for display
-  const sourcerMap = new Map(sourcers.map((s) => [s.id, s.full_name || "Unknown"]));
+  const sourcerName = (s: Sourcer) => [s.first_name, s.last_name].filter(Boolean).join(" ") || "Unknown";
+  const sourcerMap = new Map(sourcers.map((s) => [s.id, sourcerName(s)]));
 
   const fetchWithFilters = useCallback(
     async (
@@ -799,7 +801,7 @@ export function CandidatesClient({
                   checked={sourcerFilters.includes(sourcer.id)}
                   onCheckedChange={() => toggleSourcerFilter(sourcer.id)}
                 >
-                  {sourcer.full_name || "Unknown"}
+                  {sourcerName(sourcer)}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>

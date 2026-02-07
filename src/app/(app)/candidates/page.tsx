@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 interface Sourcer {
   id: string;
-  full_name: string | null;
+  first_name: string | null;
+  last_name: string | null;
 }
 
 interface ClientLookup {
@@ -32,10 +33,10 @@ async function getCandidatesAndLookups(): Promise<{
       .from("candidates")
       .select("*", { count: "exact", head: true }),
     supabase
-      .from("profiles")
-      .select("id, full_name:display_name")
-      .not("team_member_id", "is", null)
-      .order("display_name"),
+      .from("team_members")
+      .select("id, first_name, last_name")
+      .eq("is_active", true)
+      .order("first_name"),
     supabase
       .from("clients")
       .select("id, name")
