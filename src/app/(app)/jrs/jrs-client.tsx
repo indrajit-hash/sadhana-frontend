@@ -3,6 +3,15 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
+  useUrlFilters,
+  serializeStringArray,
+  deserializeStringArray,
+  serializeNumberArray,
+  deserializeNumberArray,
+  serializeBooleanOrNull,
+  deserializeBooleanOrNull,
+} from "@/lib/useUrlFilters";
+import {
   Search,
   Plus,
   MapPin,
@@ -80,24 +89,73 @@ export function JRsClient({
   statuses: StatusDef[];
   clients: Client[];
 }) {
+  // Read initial filter state from URL params (for back-button / shared links)
+  const initParams = typeof window !== "undefined" ? Object.fromEntries(new URLSearchParams(window.location.search)) : {};
+
   const [jrs, setJrs] = useState(initialJRs);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initParams.q || "");
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(initialJRs.length === 100);
 
-  // Filters
-  const [statusFilters, setStatusFilters] = useState<string[]>([]);
-  const [priorityFilters, setPriorityFilters] = useState<number[]>([]);
-  const [clientFilters, setClientFilters] = useState<string[]>([]);
-  const [publishedFilter, setPublishedFilter] = useState<boolean | null>(null);
-  const [naukriFilters, setNaukriFilters] = useState<string[]>([]);
+  // Filters — initialized from URL params
+  const [statusFilters, setStatusFilters] = useState<string[]>(deserializeStringArray(initParams.status));
+  const [priorityFilters, setPriorityFilters] = useState<number[]>(deserializeNumberArray(initParams.priority));
+  const [clientFilters, setClientFilters] = useState<string[]>(deserializeStringArray(initParams.client));
+  const [publishedFilter, setPublishedFilter] = useState<boolean | null>(deserializeBooleanOrNull(initParams.published));
+  const [naukriFilters, setNaukriFilters] = useState<string[]>(deserializeStringArray(initParams.naukri));
 
-  // Sorting
-  const [sortField, setSortField] = useState<SortField>("created_at");
-  const [sortAsc, setSortAsc] = useState(false);
+  // Sorting — initialized from URL params
+  const [sortField, setSortField] = useState<SortField>((initParams.sort as SortField) || "created_at");
+  const [sortAsc, setSortAsc] = useState(initParams.asc === "true");
 
   const searchTimeout = useRef<NodeJS.Timeout>(null);
+
+  // URL filter sync — write on change, restore on popstate
+  const { writeFilters } = useUrlFilters(
+    useCallback((params) => {
+      // Restore state from URL on back/forward
+      const q = params.q || "";
+      const s = deserializeStringArray(params.status);
+      const p = deserializeNumberArray(params.priority);
+      const c = deserializeStringArray(params.client);
+      const pub = deserializeBooleanOrNull(params.published);
+      const n = deserializeStringArray(params.naukri);
+      const sf = (params.sort as SortField) || "created_at";
+      const sa = params.asc === "true";
+      setQuery(q); setStatusFilters(s); setPriorityFilters(p);
+      setClientFilters(c); setPublishedFilter(pub); setNaukriFilters(n);
+      setSortField(sf); setSortAsc(sa); setPage(0);
+      fetchJRs(q, s, p, c, pub, n, 0, sf, sa);
+    }, []) // fetchJRs is stable (empty deps)
+  );
+
+  // Sync filters to URL whenever they change
+  const writeFiltersToUrl = useCallback(
+    (q: string, s: string[], p: number[], c: string[], pub: boolean | null, n: string[], sf: SortField, sa: boolean) => {
+      writeFilters({
+        ...(q ? { q } : {}),
+        ...(s.length ? { status: serializeStringArray(s) } : {}),
+        ...(p.length ? { priority: serializeNumberArray(p) } : {}),
+        ...(c.length ? { client: serializeStringArray(c) } : {}),
+        ...(pub !== null ? { published: serializeBooleanOrNull(pub) } : {}),
+        ...(n.length ? { naukri: serializeStringArray(n) } : {}),
+        ...(sf !== "created_at" ? { sort: sf } : {}),
+        ...(sa ? { asc: "true" } : {}),
+      });
+    },
+    [writeFilters]
+  );
+
+  // Fetch with URL params on mount if any filters present
+  const hasInitFilters = useRef(Object.keys(initParams).length > 0);
+  useEffect(() => {
+    if (hasInitFilters.current) {
+      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, 0, sortField, sortAsc);
+    }
+    // Only run once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const isLoadingRef = useRef(false); // Guard against multiple simultaneous loads
@@ -192,9 +250,10 @@ export function JRsClient({
           sortField,
           sortAsc
         );
+        writeFiltersToUrl(value, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc);
       }, 300);
     },
-    [statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+    [statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const handleSort = useCallback(
@@ -204,19 +263,10 @@ export function JRsClient({
       setSortField(field);
       setSortAsc(newAsc);
       setPage(0);
-      fetchJRs(
-        query,
-        statusFilters,
-        priorityFilters,
-        clientFilters,
-        publishedFilter,
-        naukriFilters,
-        0,
-        field,
-        newAsc
-      );
+      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, 0, field, newAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, field, newAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const toggleStatusFilter = useCallback(
@@ -227,8 +277,9 @@ export function JRsClient({
       setStatusFilters(updated);
       setPage(0);
       fetchJRs(query, updated, priorityFilters, clientFilters, publishedFilter, naukriFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, updated, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const togglePriorityFilter = useCallback(
@@ -239,8 +290,9 @@ export function JRsClient({
       setPriorityFilters(updated);
       setPage(0);
       fetchJRs(query, statusFilters, updated, clientFilters, publishedFilter, naukriFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, updated, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const toggleClientFilter = useCallback(
@@ -251,8 +303,9 @@ export function JRsClient({
       setClientFilters(updated);
       setPage(0);
       fetchJRs(query, statusFilters, priorityFilters, updated, publishedFilter, naukriFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, updated, publishedFilter, naukriFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const togglePublishedFilter = useCallback(
@@ -260,8 +313,9 @@ export function JRsClient({
       setPublishedFilter(value);
       setPage(0);
       fetchJRs(query, statusFilters, priorityFilters, clientFilters, value, naukriFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, value, naukriFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, naukriFilters, sortField, sortAsc, fetchJRs]
+    [query, statusFilters, priorityFilters, clientFilters, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const toggleNaukriFilter = useCallback(
@@ -272,8 +326,9 @@ export function JRsClient({
       setNaukriFilters(updated);
       setPage(0);
       fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, updated, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, publishedFilter, updated, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const clearFilters = useCallback(() => {
@@ -284,7 +339,8 @@ export function JRsClient({
     setNaukriFilters([]);
     setPage(0);
     fetchJRs(query, [], [], [], null, [], 0, sortField, sortAsc);
-  }, [query, sortField, sortAsc, fetchJRs]);
+    writeFiltersToUrl(query, [], [], [], null, [], sortField, sortAsc);
+  }, [query, sortField, sortAsc, fetchJRs, writeFiltersToUrl]);
 
   const loadMore = useCallback(() => {
     if (isLoadingRef.current) return; // Guard against multiple calls

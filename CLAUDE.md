@@ -51,6 +51,7 @@ src/app/
 ├── page.tsx                # Redirects to /candidates
 ├── api/
 │   ├── match/score/        # POST: AI candidate-JR match scoring
+│   ├── outreach/send/      # POST: Send email via Resend, log to candidate_communications
 │   ├── resume/extract/     # POST: PDF/DOCX text extraction (pdfjs-dist)
 │   ├── resume/parse/       # POST: Resume → structured data via LLM
 │   └── search/parse/       # POST: NL query → ParsedSearch JSON
@@ -100,6 +101,7 @@ src/components/
 ├── mention-autocomplete.tsx # @mention autocomplete dropdown + parseMentions() + CommentBody renderer
 ├── notification-bell.tsx # Bell icon + popover with notification list (30s polling)
 ├── inline-edit.tsx       # Click-to-edit fields (text, number, select, date, textarea)
+├── outreach-modal.tsx    # Send email dialog with template selection + variable substitution
 ├── theme-toggle.tsx      # Dark/Light/System toggle
 └── ui/                   # shadcn/ui primitives (don't modify directly)
 ```
@@ -257,6 +259,11 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY
 LLM_BASE_URL        # https://openrouter.ai/api/v1
 LLM_API_KEY          # OpenRouter API key
 LLM_MODEL            # google/gemma-3-27b-it
+
+# Resend — server-side only
+# Used for: Candidate email outreach
+RESEND_API_KEY       # Resend API key (re_...)
+RESEND_FROM_EMAIL    # Verified sender email (hello@airful.work)
 ```
 
 ## Common Tasks

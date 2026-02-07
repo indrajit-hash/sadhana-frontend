@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Pencil, Loader2, ExternalLink } from "lucide-react";
+import { Pencil, Loader2, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -71,6 +71,9 @@ export function InlineEdit(props: InlineEditProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<string>("");
+  const [expanded, setExpanded] = useState(false);
+  const [needsExpand, setNeedsExpand] = useState(false);
+  const textRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
 
   const value = props.value;
@@ -225,8 +228,66 @@ export function InlineEdit(props: InlineEditProps) {
     );
   }
 
+  // Detect if textarea content overflows the collapsed height
+  useEffect(() => {
+    if (type === "textarea" && value && textRef.current && !editing) {
+      setNeedsExpand(textRef.current.scrollHeight > textRef.current.clientHeight);
+    }
+  }, [type, value, editing]);
+
   // All other types: display mode vs edit mode
   if (!editing) {
+    // Textarea display: expandable with show more/less
+    if (type === "textarea" && value) {
+      return (
+        <div className={cn("group space-y-1 py-1.5", className)}>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-muted-foreground">{label}</span>
+            {!readOnly && !saving && (
+              <Pencil
+                className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                onClick={startEditing}
+              />
+            )}
+            {saving && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+          </div>
+          <div className="relative">
+            <div
+              ref={textRef}
+              className={cn(
+                "text-sm text-foreground whitespace-pre-wrap overflow-hidden transition-[max-height] duration-200",
+                !expanded && "max-h-[120px]"
+              )}
+            >
+              {displayValue}
+            </div>
+            {!expanded && needsExpand && (
+              <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-card to-transparent pointer-events-none" />
+            )}
+          </div>
+          {needsExpand && (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
+            >
+              {expanded ? (
+                <>
+                  <ChevronUp className="h-3 w-3" />
+                  Show less
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3 w-3" />
+                  Show more
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div
         className={cn("group space-y-1 py-1.5", !readOnly && "cursor-pointer", className)}
@@ -250,8 +311,6 @@ export function InlineEdit(props: InlineEditProps) {
             {displayValue}
             <ExternalLink className="h-3 w-3" />
           </a>
-        ) : type === "textarea" && value ? (
-          <p className="text-sm text-foreground whitespace-pre-wrap line-clamp-3">{displayValue}</p>
         ) : (
           <p className={cn("text-sm", value != null && value !== "" ? "text-foreground" : "text-muted-foreground italic")}>
             {displayValue}
@@ -270,14 +329,25 @@ export function InlineEdit(props: InlineEditProps) {
           {saving && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
         </div>
         <textarea
-          ref={inputRef as React.RefObject<HTMLTextAreaElement>}
+          ref={(el) => {
+            (inputRef as React.RefObject<HTMLTextAreaElement | null>).current = el;
+            // Auto-resize to content on mount
+            if (el) {
+              el.style.height = "auto";
+              el.style.height = Math.max(120, Math.min(el.scrollHeight, 500)) + "px";
+            }
+          }}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            // Auto-resize on typing
+            e.target.style.height = "auto";
+            e.target.style.height = Math.max(120, Math.min(e.target.scrollHeight, 500)) + "px";
+          }}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}
           disabled={saving}
-          rows={4}
-          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none disabled:opacity-50 resize-y min-h-[80px]"
+          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none disabled:opacity-50 resize-y min-h-[120px] max-h-[500px]"
         />
         <p className="text-[10px] text-muted-foreground">Cmd+Enter to save, Esc to cancel</p>
       </div>

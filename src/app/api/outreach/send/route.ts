@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
     // Send via Resend
     const { data: emailData, error: emailError } = await resend.emails.send({
       from: fromEmail,
+      replyTo: "staffing@airful.io",
       to: candidateEmail,
       subject,
       html: htmlBody.replace(/\n/g, "<br>"),
