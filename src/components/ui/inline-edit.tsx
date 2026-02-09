@@ -1,15 +1,21 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Pencil, Loader2, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
+import { Pencil, Loader2, ExternalLink, ChevronDown, ChevronUp, Check, ChevronsUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import type { LookupOption } from "@/lib/types";
 
@@ -187,42 +193,76 @@ export function InlineEdit(props: InlineEditProps) {
     );
   }
 
-  // Select: uses shadcn Select component
+  // Select: searchable combobox (Popover + Command)
   if (type === "select") {
     const selectValue = (value as string) ?? "";
+    const options = (props as SelectProps).options;
+    const selectedLabel = options.find((o) => o.value === selectValue)?.label;
     return (
       <div className={cn("space-y-1 py-1.5", className)}>
         <span className="text-xs text-muted-foreground">{label}</span>
         {readOnly ? (
           <p className="text-sm text-foreground">{displayValue}</p>
         ) : (
-          <Select
-            value={selectValue || "__not_set__"}
-            onValueChange={async (newValue) => {
-              setSaving(true);
-              await onSave(fieldName, newValue === "__not_set__" ? null : newValue);
-              setSaving(false);
-            }}
-            disabled={saving}
-          >
-            <SelectTrigger className="h-8 w-full text-sm">
-              {saving ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <SelectValue placeholder="Not set" />
-              )}
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__not_set__" className="text-muted-foreground">
-                Not set
-              </SelectItem>
-              {(props as SelectProps).options.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Popover open={editing} onOpenChange={setEditing}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                disabled={saving}
+                className={cn(
+                  "flex h-8 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 text-sm shadow-xs",
+                  "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none",
+                  "disabled:cursor-not-allowed disabled:opacity-50",
+                  !selectValue && "text-muted-foreground"
+                )}
+              >
+                {saving ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <span className="truncate">{selectedLabel ?? "Not set"}</span>
+                )}
+                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+              <Command>
+                <CommandInput placeholder={`Search ${label.toLowerCase()}...`} />
+                <CommandList>
+                  <CommandEmpty>No match found.</CommandEmpty>
+                  <CommandGroup>
+                    <CommandItem
+                      value="__not_set__"
+                      onSelect={async () => {
+                        setEditing(false);
+                        setSaving(true);
+                        await onSave(fieldName, null);
+                        setSaving(false);
+                      }}
+                      className="text-muted-foreground"
+                    >
+                      Not set
+                      {!selectValue && <Check className="ml-auto h-3.5 w-3.5" />}
+                    </CommandItem>
+                    {options.map((opt) => (
+                      <CommandItem
+                        key={opt.value}
+                        value={opt.label}
+                        onSelect={async () => {
+                          setEditing(false);
+                          setSaving(true);
+                          await onSave(fieldName, opt.value);
+                          setSaving(false);
+                        }}
+                      >
+                        {opt.label}
+                        {selectValue === opt.value && <Check className="ml-auto h-3.5 w-3.5" />}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
         )}
       </div>
     );
