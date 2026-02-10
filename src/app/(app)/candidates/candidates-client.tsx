@@ -394,6 +394,29 @@ export function CandidatesClient({
     []
   );
 
+  // On mount (or back-navigation), if URL has filter params, re-fetch with those filters.
+  // Next.js router cache may serve stale unfiltered data; this ensures the displayed data
+  // matches the URL state.
+  useEffect(() => {
+    const params = Object.fromEntries(new URLSearchParams(window.location.search));
+    const hasFilters = params.q || params.stage || params.sourcer || params.client || params.jr || params.ctcMin || params.ctcMax || (params.sort && params.sort !== "created_at");
+    if (hasFilters) {
+      fetchCandidates(
+        params.q || "",
+        (deserializeStringArray(params.stage) as PipelineStage[]),
+        deserializeStringArray(params.sourcer),
+        deserializeStringArray(params.client),
+        params.jr || "",
+        params.ctcMin ? Number(params.ctcMin) : null,
+        params.ctcMax ? Number(params.ctcMax) : null,
+        0,
+        (params.sort as SortField) || "created_at",
+        params.asc === "true"
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Run once on mount
+
   const handleSort = useCallback(
     (field: SortField) => {
       const option = SORT_OPTIONS.find((o) => o.value === field);
