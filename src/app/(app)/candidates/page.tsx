@@ -23,6 +23,7 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
   totalCount: number;
   sourcers: Sourcer[];
   clients: ClientLookup[];
+  creators: string[];
 }> {
   const supabase = await createClient();
 
@@ -34,6 +35,7 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
   const jrParam = typeof params.jr === "string" ? params.jr : "";
   const ctcMin = typeof params.ctcMin === "string" ? Number(params.ctcMin) : null;
   const ctcMax = typeof params.ctcMax === "string" ? Number(params.ctcMax) : null;
+  const createdByParam = typeof params.createdBy === "string" ? params.createdBy : "";
   const sortField = (typeof params.sort === "string" ? params.sort : "created_at") as SortField;
   const sortAsc = params.asc === "true";
 
@@ -90,6 +92,14 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
     builder = builder.lte("current_ctc_lpa", ctcMax);
   }
 
+  // Created By filter
+  if (createdByParam) {
+    const names = createdByParam.split(",").filter(Boolean);
+    if (names.length > 0) {
+      builder = builder.in("created_by_name", names);
+    }
+  }
+
   // Build count query with same filters
   let countBuilder = supabase.from("candidates").select("*", { count: "exact", head: true });
   if (q.length >= 2) {
@@ -113,8 +123,12 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
   if (jrParam.length >= 2) countBuilder = countBuilder.ilike("suitable_for_jr", `%${jrParam}%`);
   if (ctcMin != null && !isNaN(ctcMin)) countBuilder = countBuilder.gte("current_ctc_lpa", ctcMin);
   if (ctcMax != null && !isNaN(ctcMax)) countBuilder = countBuilder.lte("current_ctc_lpa", ctcMax);
+  if (createdByParam) {
+    const names = createdByParam.split(",").filter(Boolean);
+    if (names.length > 0) countBuilder = countBuilder.in("created_by_name", names);
+  }
 
-  const [dataRes, countRes, sourcersRes, clientsRes] = await Promise.all([
+  const [dataRes, countRes, sourcersRes, clientsRes, creatorsRes] = await Promise.all([
     builder
       .order(sortField, { ascending: sortAsc, nullsFirst: false })
       .limit(100),
@@ -128,13 +142,23 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
       .from("clients")
       .select("id, name")
       .order("name"),
+    supabase
+      .from("candidates")
+      .select("created_by_name")
+      .not("created_by_name", "is", null),
   ]);
+
+  // Deduplicate and sort creator names
+  const creators = [...new Set(
+    (creatorsRes.data || []).map((r: { created_by_name: string }) => r.created_by_name)
+  )].sort();
 
   return {
     candidates: (dataRes.data as Candidate[]) || [],
     totalCount: countRes.count || 0,
     sourcers: (sourcersRes.data as Sourcer[]) || [],
     clients: (clientsRes.data as ClientLookup[]) || [],
+    creators,
   };
 }
 
@@ -144,7 +168,7 @@ export default async function CandidatesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { candidates, totalCount, sourcers, clients } = await getCandidatesAndLookups(params);
+  const { candidates, totalCount, sourcers, clients, creators } = await getCandidatesAndLookups(params);
 
   return (
     <CandidatesClient
@@ -152,6 +176,7 @@ export default async function CandidatesPage({
       totalCount={totalCount}
       sourcers={sourcers}
       clients={clients}
+      creators={creators}
     />
   );
 }

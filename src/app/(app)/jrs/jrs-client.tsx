@@ -67,7 +67,7 @@ interface Client {
   name: string;
 }
 
-const JR_COLUMNS = "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_at";
+const JR_COLUMNS = "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_by_name, created_at";
 
 function formatTechs(tech: string | null): string[] {
   if (!tech) return [];
@@ -83,11 +83,13 @@ export function JRsClient({
   totalCount,
   statuses,
   clients,
+  creators,
 }: {
   initialJRs: any[];
   totalCount: number;
   statuses: StatusDef[];
   clients: Client[];
+  creators: string[];
 }) {
   // Read initial filter state from URL params (for back-button / shared links)
   const initParams = typeof window !== "undefined" ? Object.fromEntries(new URLSearchParams(window.location.search)) : {};
@@ -104,6 +106,7 @@ export function JRsClient({
   const [clientFilters, setClientFilters] = useState<string[]>(deserializeStringArray(initParams.client));
   const [publishedFilter, setPublishedFilter] = useState<boolean | null>(deserializeBooleanOrNull(initParams.published));
   const [naukriFilters, setNaukriFilters] = useState<string[]>(deserializeStringArray(initParams.naukri));
+  const [createdByFilters, setCreatedByFilters] = useState<string[]>(deserializeStringArray(initParams.createdBy));
 
   // Sorting — initialized from URL params
   const [sortField, setSortField] = useState<SortField>((initParams.sort as SortField) || "created_at");
@@ -121,18 +124,19 @@ export function JRsClient({
       const c = deserializeStringArray(params.client);
       const pub = deserializeBooleanOrNull(params.published);
       const n = deserializeStringArray(params.naukri);
+      const cb = deserializeStringArray(params.createdBy);
       const sf = (params.sort as SortField) || "created_at";
       const sa = params.asc === "true";
       setQuery(q); setStatusFilters(s); setPriorityFilters(p);
       setClientFilters(c); setPublishedFilter(pub); setNaukriFilters(n);
-      setSortField(sf); setSortAsc(sa); setPage(0);
-      fetchJRs(q, s, p, c, pub, n, 0, sf, sa);
+      setCreatedByFilters(cb); setSortField(sf); setSortAsc(sa); setPage(0);
+      fetchJRs(q, s, p, c, pub, n, cb, 0, sf, sa);
     }, []) // fetchJRs is stable (empty deps)
   );
 
   // Sync filters to URL whenever they change
   const writeFiltersToUrl = useCallback(
-    (q: string, s: string[], p: number[], c: string[], pub: boolean | null, n: string[], sf: SortField, sa: boolean) => {
+    (q: string, s: string[], p: number[], c: string[], pub: boolean | null, n: string[], cb: string[], sf: SortField, sa: boolean) => {
       writeFilters({
         ...(q ? { q } : {}),
         ...(s.length ? { status: serializeStringArray(s) } : {}),
@@ -140,6 +144,7 @@ export function JRsClient({
         ...(c.length ? { client: serializeStringArray(c) } : {}),
         ...(pub !== null ? { published: serializeBooleanOrNull(pub) } : {}),
         ...(n.length ? { naukri: serializeStringArray(n) } : {}),
+        ...(cb.length ? { createdBy: serializeStringArray(cb) } : {}),
         ...(sf !== "created_at" ? { sort: sf } : {}),
         ...(sa ? { asc: "true" } : {}),
       });
@@ -167,6 +172,7 @@ export function JRsClient({
       clientIds: string[],
       published: boolean | null,
       naukri: string[],
+      createdByNames: string[],
       pageNum: number,
       sort: SortField,
       asc: boolean
@@ -206,6 +212,11 @@ export function JRsClient({
         builder = builder.in("naukri_post_status", naukri);
       }
 
+      // Created By filter
+      if (createdByNames.length > 0) {
+        builder = builder.in("created_by_name", createdByNames);
+      }
+
       const { data } = await builder
         .order(sort, { ascending: asc, nullsFirst: false })
         .range(pageNum * 100, (pageNum + 1) * 100 - 1);
@@ -228,7 +239,7 @@ export function JRsClient({
   // matches the URL state.
   useEffect(() => {
     const params = Object.fromEntries(new URLSearchParams(window.location.search));
-    const hasFilters = params.q || params.status || params.priority || params.client || params.published || params.naukri || (params.sort && params.sort !== "created_at");
+    const hasFilters = params.q || params.status || params.priority || params.client || params.published || params.naukri || params.createdBy || (params.sort && params.sort !== "created_at");
     if (hasFilters) {
       fetchJRs(
         params.q || "",
@@ -237,6 +248,7 @@ export function JRsClient({
         deserializeStringArray(params.client),
         deserializeBooleanOrNull(params.published),
         deserializeStringArray(params.naukri),
+        deserializeStringArray(params.createdBy),
         0,
         (params.sort as SortField) || "created_at",
         params.asc === "true"
@@ -259,14 +271,15 @@ export function JRsClient({
           clientFilters,
           publishedFilter,
           naukriFilters,
+          createdByFilters,
           0,
           sortField,
           sortAsc
         );
-        writeFiltersToUrl(value, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc);
+        writeFiltersToUrl(value, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc);
       }, 300);
     },
-    [statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
+    [statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const handleSort = useCallback(
@@ -276,10 +289,10 @@ export function JRsClient({
       setSortField(field);
       setSortAsc(newAsc);
       setPage(0);
-      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, 0, field, newAsc);
-      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, field, newAsc);
+      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, 0, field, newAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, field, newAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const toggleStatusFilter = useCallback(
@@ -289,10 +302,10 @@ export function JRsClient({
         : [...statusFilters, statusId];
       setStatusFilters(updated);
       setPage(0);
-      fetchJRs(query, updated, priorityFilters, clientFilters, publishedFilter, naukriFilters, 0, sortField, sortAsc);
-      writeFiltersToUrl(query, updated, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc);
+      fetchJRs(query, updated, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, updated, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const togglePriorityFilter = useCallback(
@@ -302,10 +315,10 @@ export function JRsClient({
         : [...priorityFilters, priority];
       setPriorityFilters(updated);
       setPage(0);
-      fetchJRs(query, statusFilters, updated, clientFilters, publishedFilter, naukriFilters, 0, sortField, sortAsc);
-      writeFiltersToUrl(query, statusFilters, updated, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc);
+      fetchJRs(query, statusFilters, updated, clientFilters, publishedFilter, naukriFilters, createdByFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, updated, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const toggleClientFilter = useCallback(
@@ -315,20 +328,20 @@ export function JRsClient({
         : [...clientFilters, clientId];
       setClientFilters(updated);
       setPage(0);
-      fetchJRs(query, statusFilters, priorityFilters, updated, publishedFilter, naukriFilters, 0, sortField, sortAsc);
-      writeFiltersToUrl(query, statusFilters, priorityFilters, updated, publishedFilter, naukriFilters, sortField, sortAsc);
+      fetchJRs(query, statusFilters, priorityFilters, updated, publishedFilter, naukriFilters, createdByFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, updated, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const togglePublishedFilter = useCallback(
     (value: boolean | null) => {
       setPublishedFilter(value);
       setPage(0);
-      fetchJRs(query, statusFilters, priorityFilters, clientFilters, value, naukriFilters, 0, sortField, sortAsc);
-      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, value, naukriFilters, sortField, sortAsc);
+      fetchJRs(query, statusFilters, priorityFilters, clientFilters, value, naukriFilters, createdByFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, value, naukriFilters, createdByFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
+    [query, statusFilters, priorityFilters, clientFilters, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const toggleNaukriFilter = useCallback(
@@ -338,10 +351,10 @@ export function JRsClient({
         : [...naukriFilters, status];
       setNaukriFilters(updated);
       setPage(0);
-      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, updated, 0, sortField, sortAsc);
-      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, publishedFilter, updated, sortField, sortAsc);
+      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, updated, createdByFilters, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, publishedFilter, updated, createdByFilters, sortField, sortAsc);
     },
-    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
   );
 
   const clearFilters = useCallback(() => {
@@ -350,9 +363,10 @@ export function JRsClient({
     setClientFilters([]);
     setPublishedFilter(null);
     setNaukriFilters([]);
+    setCreatedByFilters([]);
     setPage(0);
-    fetchJRs(query, [], [], [], null, [], 0, sortField, sortAsc);
-    writeFiltersToUrl(query, [], [], [], null, [], sortField, sortAsc);
+    fetchJRs(query, [], [], [], null, [], [], 0, sortField, sortAsc);
+    writeFiltersToUrl(query, [], [], [], null, [], [], sortField, sortAsc);
   }, [query, sortField, sortAsc, fetchJRs, writeFiltersToUrl]);
 
   const loadMore = useCallback(() => {
@@ -368,11 +382,12 @@ export function JRsClient({
       clientFilters,
       publishedFilter,
       naukriFilters,
+      createdByFilters,
       next,
       sortField,
       sortAsc
     );
-  }, [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, sortField, sortAsc, fetchJRs]);
+  }, [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs]);
 
   // Infinite scroll
   // IMPORTANT: We use refs (hasMoreRef, isLoadingRef) inside the callback to avoid
@@ -399,12 +414,26 @@ export function JRsClient({
     return () => observer.disconnect();
   }, [loadMore]);
 
+  const toggleCreatedByFilter = useCallback(
+    (name: string) => {
+      const updated = createdByFilters.includes(name)
+        ? createdByFilters.filter((n) => n !== name)
+        : [...createdByFilters, name];
+      setCreatedByFilters(updated);
+      setPage(0);
+      fetchJRs(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, updated, 0, sortField, sortAsc);
+      writeFiltersToUrl(query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, updated, sortField, sortAsc);
+    },
+    [query, statusFilters, priorityFilters, clientFilters, publishedFilter, naukriFilters, createdByFilters, sortField, sortAsc, fetchJRs, writeFiltersToUrl]
+  );
+
   const activeFilterCount =
     statusFilters.length +
     priorityFilters.length +
     clientFilters.length +
     (publishedFilter !== null ? 1 : 0) +
-    naukriFilters.length;
+    naukriFilters.length +
+    createdByFilters.length;
 
   return (
     <div className="flex h-full flex-col">
@@ -584,6 +613,34 @@ export function JRsClient({
                 onCheckedChange={() => toggleNaukriFilter(opt.value)}
               >
                 {opt.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Created By Filter */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8">
+              Created By
+              {createdByFilters.length > 0 && (
+                <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">
+                  {createdByFilters.length}
+                </Badge>
+              )}
+              <ChevronDown className="ml-1 h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48 max-h-64 overflow-auto">
+            <DropdownMenuLabel>Created By</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {creators.map((name) => (
+              <DropdownMenuCheckboxItem
+                key={name}
+                checked={createdByFilters.includes(name)}
+                onCheckedChange={() => toggleCreatedByFilter(name)}
+              >
+                {name}
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuContent>

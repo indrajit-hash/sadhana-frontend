@@ -110,11 +110,13 @@ export function CandidatesClient({
   totalCount,
   sourcers,
   clients,
+  creators,
 }: {
   initialCandidates: Candidate[];
   totalCount: number;
   sourcers: Sourcer[];
   clients: ClientLookup[];
+  creators: string[];
 }) {
   // Read initial filter state from URL params (for back-button / shared links)
   const initParams = typeof window !== "undefined" ? Object.fromEntries(new URLSearchParams(window.location.search)) : {};
@@ -136,6 +138,7 @@ export function CandidatesClient({
   const [suitableForJrFilter, setSuitableForJrFilter] = useState(initParams.jr || "");
   const [ctcMin, setCtcMin] = useState<number | null>(initParams.ctcMin ? Number(initParams.ctcMin) : null);
   const [ctcMax, setCtcMax] = useState<number | null>(initParams.ctcMax ? Number(initParams.ctcMax) : null);
+  const [createdByFilters, setCreatedByFilters] = useState<string[]>(deserializeStringArray(initParams.createdBy));
 
   // Build client lookup for display
   const clientMap = new Map(clients.map((c) => [c.id, c.name]));
@@ -152,17 +155,18 @@ export function CandidatesClient({
       const jr = params.jr || "";
       const cMin = params.ctcMin ? Number(params.ctcMin) : null;
       const cMax = params.ctcMax ? Number(params.ctcMax) : null;
+      const cb = deserializeStringArray(params.createdBy);
       const sf = (params.sort as SortField) || "created_at";
       const sa = params.asc === "true";
       setQuery(q); setStageFilters(stages); setSourcerFilters(src);
       setClientFilters(cl); setSuitableForJrFilter(jr); setCtcMin(cMin); setCtcMax(cMax);
-      setSortField(sf); setSortAsc(sa); setParsedSearch(null); setPage(0);
-      fetchCandidates(q, stages, src, cl, jr, cMin, cMax, 0, sf, sa);
+      setCreatedByFilters(cb); setSortField(sf); setSortAsc(sa); setParsedSearch(null); setPage(0);
+      fetchCandidates(q, stages, src, cl, jr, cMin, cMax, cb, 0, sf, sa);
     }, []) // fetchCandidates is stable (empty deps)
   );
 
   const writeFiltersToUrl = useCallback(
-    (q: string, stages: PipelineStage[], src: string[], cl: string[], jr: string, cMin: number | null, cMax: number | null, sf: SortField, sa: boolean) => {
+    (q: string, stages: PipelineStage[], src: string[], cl: string[], jr: string, cMin: number | null, cMax: number | null, cb: string[], sf: SortField, sa: boolean) => {
       writeFilters({
         ...(q ? { q } : {}),
         ...(stages.length ? { stage: serializeStringArray(stages) } : {}),
@@ -171,6 +175,7 @@ export function CandidatesClient({
         ...(jr ? { jr } : {}),
         ...(cMin != null ? { ctcMin: String(cMin) } : {}),
         ...(cMax != null ? { ctcMax: String(cMax) } : {}),
+        ...(cb.length ? { createdBy: serializeStringArray(cb) } : {}),
         ...(sf !== "created_at" ? { sort: sf } : {}),
         ...(sa ? { asc: "true" } : {}),
       });
@@ -199,6 +204,7 @@ export function CandidatesClient({
       suitableJr: string,
       ctcMinVal: number | null,
       ctcMaxVal: number | null,
+      createdByNames: string[],
       pageNum: number,
       sort: SortField,
       asc: boolean
@@ -311,6 +317,9 @@ export function CandidatesClient({
       if (ctcMaxVal != null) {
         builder = builder.lte("current_ctc_lpa", ctcMaxVal);
       }
+      if (createdByNames.length > 0) {
+        builder = builder.in("created_by_name", createdByNames);
+      }
 
       const { data } = await builder
         .order(sort, { ascending: asc, nullsFirst: false })
@@ -338,6 +347,7 @@ export function CandidatesClient({
       suitableJr: string,
       ctcMinVal: number | null,
       ctcMaxVal: number | null,
+      createdByNames: string[],
       pageNum: number,
       sort: SortField,
       asc: boolean
@@ -376,6 +386,9 @@ export function CandidatesClient({
       if (ctcMaxVal != null) {
         builder = builder.lte("current_ctc_lpa", ctcMaxVal);
       }
+      if (createdByNames.length > 0) {
+        builder = builder.in("created_by_name", createdByNames);
+      }
 
       const { data } = await builder
         .order(sort, { ascending: asc, nullsFirst: false })
@@ -399,7 +412,7 @@ export function CandidatesClient({
   // matches the URL state.
   useEffect(() => {
     const params = Object.fromEntries(new URLSearchParams(window.location.search));
-    const hasFilters = params.q || params.stage || params.sourcer || params.client || params.jr || params.ctcMin || params.ctcMax || (params.sort && params.sort !== "created_at");
+    const hasFilters = params.q || params.stage || params.sourcer || params.client || params.jr || params.ctcMin || params.ctcMax || params.createdBy || (params.sort && params.sort !== "created_at");
     if (hasFilters) {
       fetchCandidates(
         params.q || "",
@@ -409,6 +422,7 @@ export function CandidatesClient({
         params.jr || "",
         params.ctcMin ? Number(params.ctcMin) : null,
         params.ctcMax ? Number(params.ctcMax) : null,
+        deserializeStringArray(params.createdBy),
         0,
         (params.sort as SortField) || "created_at",
         params.asc === "true"
@@ -425,13 +439,13 @@ export function CandidatesClient({
       setSortAsc(newAsc);
       setPage(0);
       if (parsedSearch) {
-        fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, field, newAsc);
+        fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, field, newAsc);
       } else {
-        fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, field, newAsc);
+        fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, field, newAsc);
       }
-      writeFiltersToUrl(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, field, newAsc);
+      writeFiltersToUrl(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, field, newAsc);
     },
-    [sortField, sortAsc, parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, query, fetchWithFilters, fetchCandidates, writeFiltersToUrl]
+    [sortField, sortAsc, parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, query, fetchWithFilters, fetchCandidates, writeFiltersToUrl]
   );
 
   const handleSearch = useCallback(
@@ -449,7 +463,7 @@ export function CandidatesClient({
       searchTimeout.current = setTimeout(async () => {
         if (value.length < 2) {
           setParsedSearch(null);
-          fetchCandidates(value, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
+          fetchCandidates(value, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
           return;
         }
 
@@ -467,8 +481,8 @@ export function CandidatesClient({
             if (parsed.filters && parsed.freetext_terms && parsed.explanation) {
               setParsedSearch(parsed);
               setNlLoading(false);
-              fetchWithFilters(parsed, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
-              writeFiltersToUrl(value, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, sortField, sortAsc);
+              fetchWithFilters(parsed, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
+              writeFiltersToUrl(value, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, sortField, sortAsc);
               return;
             }
           } catch {
@@ -478,20 +492,20 @@ export function CandidatesClient({
         }
 
         setParsedSearch(null);
-        fetchCandidates(value, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
-        writeFiltersToUrl(value, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, sortField, sortAsc);
+        fetchCandidates(value, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
+        writeFiltersToUrl(value, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, sortField, sortAsc);
       }, 500);
     },
-    [stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
+    [stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
   );
 
   const clearNlSearch = useCallback(() => {
     setParsedSearch(null);
     setQuery("");
     setPage(0);
-    fetchCandidates("", stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
-    writeFiltersToUrl("", stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, sortField, sortAsc);
-  }, [stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, sortField, sortAsc, fetchCandidates, writeFiltersToUrl]);
+    fetchCandidates("", stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
+    writeFiltersToUrl("", stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, sortField, sortAsc);
+  }, [stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, sortField, sortAsc, fetchCandidates, writeFiltersToUrl]);
 
   const toggleStageFilter = useCallback(
     (stage: PipelineStage) => {
@@ -501,13 +515,13 @@ export function CandidatesClient({
       setStageFilters(updated);
       setPage(0);
       if (parsedSearch) {
-        fetchWithFilters(parsedSearch, updated, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
+        fetchWithFilters(parsedSearch, updated, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
       } else {
-        fetchCandidates(query, updated, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
+        fetchCandidates(query, updated, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
       }
-      writeFiltersToUrl(query, updated, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, sortField, sortAsc);
+      writeFiltersToUrl(query, updated, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, sortField, sortAsc);
     },
-    [stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
+    [stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
   );
 
   const loadMore = useCallback(() => {
@@ -517,11 +531,11 @@ export function CandidatesClient({
     setPage(next);
     pageRef.current = next; // Update ref immediately for subsequent calls
     if (parsedSearch) {
-      fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, next, sortField, sortAsc);
+      fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, next, sortField, sortAsc);
     } else {
-      fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, next, sortField, sortAsc);
+      fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, next, sortField, sortAsc);
     }
-  }, [query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters]);
+  }, [query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters]);
 
   // Extended filter toggles
   const toggleSourcerFilter = useCallback(
@@ -532,13 +546,13 @@ export function CandidatesClient({
       setSourcerFilters(updated);
       setPage(0);
       if (parsedSearch) {
-        fetchWithFilters(parsedSearch, stageFilters, updated, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
+        fetchWithFilters(parsedSearch, stageFilters, updated, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
       } else {
-        fetchCandidates(query, stageFilters, updated, clientFilters, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
+        fetchCandidates(query, stageFilters, updated, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
       }
-      writeFiltersToUrl(query, stageFilters, updated, clientFilters, suitableForJrFilter, ctcMin, ctcMax, sortField, sortAsc);
+      writeFiltersToUrl(query, stageFilters, updated, clientFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, sortField, sortAsc);
     },
-    [sourcerFilters, clientFilters, stageFilters, suitableForJrFilter, ctcMin, ctcMax, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
+    [sourcerFilters, clientFilters, stageFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
   );
 
   const toggleClientFilter = useCallback(
@@ -549,13 +563,13 @@ export function CandidatesClient({
       setClientFilters(updated);
       setPage(0);
       if (parsedSearch) {
-        fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, updated, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
+        fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, updated, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
       } else {
-        fetchCandidates(query, stageFilters, sourcerFilters, updated, suitableForJrFilter, ctcMin, ctcMax, 0, sortField, sortAsc);
+        fetchCandidates(query, stageFilters, sourcerFilters, updated, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
       }
-      writeFiltersToUrl(query, stageFilters, sourcerFilters, updated, suitableForJrFilter, ctcMin, ctcMax, sortField, sortAsc);
+      writeFiltersToUrl(query, stageFilters, sourcerFilters, updated, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, sortField, sortAsc);
     },
-    [clientFilters, stageFilters, sourcerFilters, suitableForJrFilter, ctcMin, ctcMax, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
+    [clientFilters, stageFilters, sourcerFilters, suitableForJrFilter, ctcMin, ctcMax, createdByFilters, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
   );
 
   const handleSuitableForJrFilter = useCallback(
@@ -565,14 +579,14 @@ export function CandidatesClient({
       if (searchTimeout.current) clearTimeout(searchTimeout.current);
       searchTimeout.current = setTimeout(() => {
         if (parsedSearch) {
-          fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, value, ctcMin, ctcMax, 0, sortField, sortAsc);
+          fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, value, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
         } else {
-          fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, value, ctcMin, ctcMax, 0, sortField, sortAsc);
+          fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, value, ctcMin, ctcMax, createdByFilters, 0, sortField, sortAsc);
         }
-        writeFiltersToUrl(query, stageFilters, sourcerFilters, clientFilters, value, ctcMin, ctcMax, sortField, sortAsc);
+        writeFiltersToUrl(query, stageFilters, sourcerFilters, clientFilters, value, ctcMin, ctcMax, createdByFilters, sortField, sortAsc);
       }, 400);
     },
-    [stageFilters, sourcerFilters, clientFilters, ctcMin, ctcMax, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
+    [stageFilters, sourcerFilters, clientFilters, ctcMin, ctcMax, createdByFilters, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
   );
 
   const handleCtcFilter = useCallback(
@@ -581,13 +595,30 @@ export function CandidatesClient({
       setCtcMax(max);
       setPage(0);
       if (parsedSearch) {
-        fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, min, max, 0, sortField, sortAsc);
+        fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, min, max, createdByFilters, 0, sortField, sortAsc);
       } else {
-        fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, min, max, 0, sortField, sortAsc);
+        fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, min, max, createdByFilters, 0, sortField, sortAsc);
       }
-      writeFiltersToUrl(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, min, max, sortField, sortAsc);
+      writeFiltersToUrl(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, min, max, createdByFilters, sortField, sortAsc);
     },
-    [stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
+    [stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, createdByFilters, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
+  );
+
+  const toggleCreatedByFilter = useCallback(
+    (name: string) => {
+      const updated = createdByFilters.includes(name)
+        ? createdByFilters.filter((n) => n !== name)
+        : [...createdByFilters, name];
+      setCreatedByFilters(updated);
+      setPage(0);
+      if (parsedSearch) {
+        fetchWithFilters(parsedSearch, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, updated, 0, sortField, sortAsc);
+      } else {
+        fetchCandidates(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, updated, 0, sortField, sortAsc);
+      }
+      writeFiltersToUrl(query, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, updated, sortField, sortAsc);
+    },
+    [createdByFilters, stageFilters, sourcerFilters, clientFilters, suitableForJrFilter, ctcMin, ctcMax, query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]
   );
 
   const clearAllFilters = useCallback(() => {
@@ -597,19 +628,21 @@ export function CandidatesClient({
     setSuitableForJrFilter("");
     setCtcMin(null);
     setCtcMax(null);
+    setCreatedByFilters([]);
     setPage(0);
     if (parsedSearch) {
-      fetchWithFilters(parsedSearch, [], [], [], "", null, null, 0, sortField, sortAsc);
+      fetchWithFilters(parsedSearch, [], [], [], "", null, null, [], 0, sortField, sortAsc);
     } else {
-      fetchCandidates(query, [], [], [], "", null, null, 0, sortField, sortAsc);
+      fetchCandidates(query, [], [], [], "", null, null, [], 0, sortField, sortAsc);
     }
-    writeFiltersToUrl(query, [], [], [], "", null, null, sortField, sortAsc);
+    writeFiltersToUrl(query, [], [], [], "", null, null, [], sortField, sortAsc);
   }, [query, parsedSearch, sortField, sortAsc, fetchCandidates, fetchWithFilters, writeFiltersToUrl]);
 
   const activeFilterCount =
     stageFilters.length +
     sourcerFilters.length +
     clientFilters.length +
+    createdByFilters.length +
     (suitableForJrFilter.length > 0 ? 1 : 0) +
     (ctcMin != null ? 1 : 0) +
     (ctcMax != null ? 1 : 0);
@@ -845,6 +878,34 @@ export function CandidatesClient({
                   onCheckedChange={() => toggleClientFilter(client.name)}
                 >
                   {client.name}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Created By Filter */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8">
+                Created By
+                {createdByFilters.length > 0 && (
+                  <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">
+                    {createdByFilters.length}
+                  </Badge>
+                )}
+                <ChevronDown className="ml-1 h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48 max-h-64 overflow-auto">
+              <DropdownMenuLabel>Created By</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {creators.map((name) => (
+                <DropdownMenuCheckboxItem
+                  key={name}
+                  checked={createdByFilters.includes(name)}
+                  onCheckedChange={() => toggleCreatedByFilter(name)}
+                >
+                  {name}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>

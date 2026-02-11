@@ -3,7 +3,7 @@ import { JRsClient } from "./jrs-client";
 
 export const dynamic = "force-dynamic";
 
-const JR_COLUMNS = "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_at";
+const JR_COLUMNS = "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_by_name, created_at";
 
 type SortField = "created_at" | "priority" | "target_closure_date";
 
@@ -17,6 +17,7 @@ async function getJRsAndLookups(params: Record<string, string | string[] | undef
   const clientParam = typeof params.client === "string" ? params.client : "";
   const publishedParam = typeof params.published === "string" ? params.published : "";
   const naukriParam = typeof params.naukri === "string" ? params.naukri : "";
+  const createdByParam = typeof params.createdBy === "string" ? params.createdBy : "";
   const sortField = (typeof params.sort === "string" ? params.sort : "created_at") as SortField;
   const sortAsc = params.asc === "true";
 
@@ -46,6 +47,10 @@ async function getJRsAndLookups(params: Record<string, string | string[] | undef
     const vals = naukriParam.split(",").filter(Boolean);
     if (vals.length > 0) builder = builder.in("naukri_post_status", vals);
   }
+  if (createdByParam) {
+    const names = createdByParam.split(",").filter(Boolean);
+    if (names.length > 0) builder = builder.in("created_by_name", names);
+  }
 
   // Count query with same filters
   let countBuilder = supabase.from("job_requisitions").select("*", { count: "exact", head: true });
@@ -72,8 +77,12 @@ async function getJRsAndLookups(params: Record<string, string | string[] | undef
     const vals = naukriParam.split(",").filter(Boolean);
     if (vals.length > 0) countBuilder = countBuilder.in("naukri_post_status", vals);
   }
+  if (createdByParam) {
+    const names = createdByParam.split(",").filter(Boolean);
+    if (names.length > 0) countBuilder = countBuilder.in("created_by_name", names);
+  }
 
-  const [dataRes, countRes, statusesRes, clientsRes] = await Promise.all([
+  const [dataRes, countRes, statusesRes, clientsRes, creatorsRes] = await Promise.all([
     builder
       .order(sortField, { ascending: sortAsc, nullsFirst: false })
       .limit(100),
@@ -86,13 +95,23 @@ async function getJRsAndLookups(params: Record<string, string | string[] | undef
       .from("clients")
       .select("id, name")
       .order("name"),
+    supabase
+      .from("job_requisitions")
+      .select("created_by_name")
+      .not("created_by_name", "is", null),
   ]);
+
+  // Deduplicate and sort creator names
+  const creators = [...new Set(
+    (creatorsRes.data || []).map((r: { created_by_name: string }) => r.created_by_name)
+  )].sort();
 
   return {
     jrs: dataRes.data || [],
     totalCount: countRes.count || 0,
     statuses: statusesRes.data || [],
     clients: clientsRes.data || [],
+    creators,
   };
 }
 
@@ -102,13 +121,14 @@ export default async function JRsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { jrs, totalCount, statuses, clients } = await getJRsAndLookups(params);
+  const { jrs, totalCount, statuses, clients, creators } = await getJRsAndLookups(params);
   return (
     <JRsClient
       initialJRs={jrs}
       totalCount={totalCount}
       statuses={statuses}
       clients={clients}
+      creators={creators}
     />
   );
 }
