@@ -100,6 +100,33 @@ export const TEMPLATE_VARIABLES = [
 
 export type TemplateVariableKey = (typeof TEMPLATE_VARIABLES)[number]["key"];
 
+export interface CommunicationEvent {
+  id: string;
+  communication_id: string;
+  event_type: "sent" | "delivered" | "opened" | "clicked" | "bounced" | "failed" | "complained";
+  metadata: Record<string, unknown>;
+  occurred_at: string;
+  created_at: string;
+}
+
+export interface OutreachStats {
+  sentThisMonth: number;
+  totalSent: number;
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+}
+
+export const COMM_STATUS_COLORS: Record<string, string> = {
+  draft: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
+  sent: "bg-blue-500/15 text-blue-400 border-blue-500/20",
+  delivered: "bg-green-500/15 text-green-400 border-green-500/20",
+  opened: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
+  bounced: "bg-red-500/15 text-red-400 border-red-500/20",
+  failed: "bg-red-500/15 text-red-400 border-red-500/20",
+};
+
 export function replaceTemplateVariables(
   text: string,
   vars: Record<string, string>

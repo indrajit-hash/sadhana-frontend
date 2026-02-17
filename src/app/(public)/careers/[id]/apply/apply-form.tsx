@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import Link from "next/link";
-import { CheckCircle, ArrowLeft, Loader2, Upload } from "lucide-react";
+
+import { CheckCircle, Loader2, Upload } from "lucide-react";
 import { PubContainer } from "@/components/public/ui/pub-container";
 import { PubButton, PubLinkButton } from "@/components/public/ui/pub-button";
 import { toast } from "sonner";
@@ -117,16 +117,6 @@ export function ApplyForm({ jr }: ApplyFormProps) {
   return (
     <section className="py-16 md:py-20">
       <PubContainer size="md">
-        {/* Back link */}
-        <Link
-          href={`/careers/${jr.id}`}
-          className="inline-flex items-center gap-2 text-sm transition-colors mb-8"
-          style={{ color: "var(--pub-fg-muted)" }}
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to {jr.position_name_text}
-        </Link>
-
         {/* Form heading */}
         <h1
           className="text-3xl md:text-4xl font-bold mb-10"

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+
 import { PubContainer } from "@/components/public/ui/pub-container";
 import { PubBadge } from "@/components/public/ui/pub-badge";
 import { PubLinkButton } from "@/components/public/ui/pub-button";
+import { JsonLd, articleJsonLd, breadcrumbJsonLd } from "@/lib/jsonld";
 import { caseStudies } from "@/data/case-studies";
 
 function findCaseStudy(slug: string) {
@@ -23,9 +24,12 @@ export async function generateMetadata({
     return { title: "Case Study Not Found | Airful" };
   }
 
+  const url = `/case-studies/${slug}`;
   return {
     title: `${cs.title} | Case Studies | Airful`,
     description: cs.challenge,
+    alternates: { canonical: url },
+    openGraph: { title: cs.title, description: cs.challenge, url, type: "article" },
   };
 }
 
@@ -45,20 +49,26 @@ export default async function CaseStudyDetailPage({
     notFound();
   }
 
-  return (
-    <section className="py-24 lg:py-32">
-      <PubContainer size="md">
-        {/* Back link */}
-        <Link
-          href="/case-studies"
-          className="inline-flex items-center gap-2 text-sm transition-colors mb-10"
-          style={{ color: "var(--pub-fg-muted)" }}
-          data-lux-reveal
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Case Studies
-        </Link>
+  const csUrl = `https://airful.work/case-studies/${slug}`;
 
+  return (
+    <>
+      <JsonLd
+        data={articleJsonLd({
+          title: cs.title,
+          description: cs.challenge,
+          url: csUrl,
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", url: "https://airful.work" },
+          { name: "Case Studies", url: "https://airful.work/case-studies" },
+          { name: cs.title, url: csUrl },
+        ])}
+      />
+      <section className="py-24 lg:py-32">
+      <PubContainer size="md">
         {/* Header */}
         <div data-lux-reveal>
           <PubBadge variant="outline">{cs.industry}</PubBadge>
@@ -161,5 +171,6 @@ export default async function CaseStudyDetailPage({
         </div>
       </PubContainer>
     </section>
+    </>
   );
 }

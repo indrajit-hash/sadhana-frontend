@@ -1,21 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Send, FileText, Mail } from "lucide-react";
+import { Send, FileText, CheckCircle, MousePointerClick, TriangleAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { CandidateCommunication } from "@/lib/outreach-types";
-import { OUTREACH_STATUS_COLORS } from "@/lib/outreach-types";
-
-const STATUS_COLORS: Record<string, string> = {
-  sent: "bg-blue-500/15 text-blue-400 border-blue-500/20",
-  delivered: "bg-green-500/15 text-green-400 border-green-500/20",
-  opened: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
-  bounced: "bg-red-500/15 text-red-400 border-red-500/20",
-  failed: "bg-red-500/15 text-red-400 border-red-500/20",
-  draft: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
-};
+import type { CandidateCommunication, OutreachStats } from "@/lib/outreach-types";
+import { COMM_STATUS_COLORS } from "@/lib/outreach-types";
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return "—";
@@ -27,12 +18,17 @@ function formatDate(dateStr: string | null): string {
   });
 }
 
+function pct(n: number, total: number): string {
+  if (total === 0) return "—";
+  return `${Math.round((n / total) * 100)}%`;
+}
+
 export function OutreachClient({
   communications,
-  sentThisMonth,
+  stats,
 }: {
   communications: CandidateCommunication[];
-  sentThisMonth: number;
+  stats: OutreachStats;
 }) {
   return (
     <div className="space-y-6 p-6">
@@ -53,7 +49,7 @@ export function OutreachClient({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -62,39 +58,58 @@ export function OutreachClient({
             <Send className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{sentThisMonth}</div>
+            <div className="text-2xl font-bold">{stats.sentThisMonth}</div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {stats.totalSent} all time
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Emails
+              Delivery Rate
             </CardTitle>
-            <Mail className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{communications.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Success Rate
-            </CardTitle>
-            <Mail className="h-4 w-4 text-muted-foreground" />
+            <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {communications.length > 0
-                ? `${Math.round(
-                    (communications.filter(
-                      (c) => c.status === "sent" || c.status === "delivered" || c.status === "opened"
-                    ).length /
-                      communications.length) *
-                      100
-                  )}%`
-                : "—"}
+              {pct(stats.delivered, stats.totalSent)}
             </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {stats.delivered} of {stats.totalSent}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Click Rate
+            </CardTitle>
+            <MousePointerClick className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {pct(stats.clicked, stats.totalSent)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {stats.clicked} clicks
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Bounce Rate
+            </CardTitle>
+            <TriangleAlert className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {pct(stats.bounced, stats.totalSent)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {stats.bounced} bounced
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -140,7 +155,7 @@ export function OutreachClient({
                       <td className="py-2.5 pr-4">
                         <Badge
                           variant="outline"
-                          className={`text-[10px] ${STATUS_COLORS[c.status] || STATUS_COLORS.draft}`}
+                          className={`text-[10px] ${COMM_STATUS_COLORS[c.status] || COMM_STATUS_COLORS.draft}`}
                         >
                           {c.status}
                         </Badge>

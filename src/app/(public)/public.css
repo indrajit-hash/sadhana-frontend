@@ -274,6 +274,67 @@ html.lux-js [data-lux-reveal].is-visible {
   animation: gradient-shift 8s ease infinite;
 }
 
+/* ─── Job Description Typography ─── */
+.job-description p {
+  margin-bottom: 1em;
+}
+
+.job-description ul,
+.job-description ol {
+  margin: 0.75em 0;
+  padding-left: 1.5em;
+}
+
+.job-description ul {
+  list-style-type: disc;
+}
+
+.job-description ol {
+  list-style-type: decimal;
+}
+
+.job-description li {
+  margin-bottom: 0.35em;
+}
+
+.job-description h1,
+.job-description h2,
+.job-description h3,
+.job-description h4,
+.job-description h5,
+.job-description h6 {
+  font-weight: 600;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+  color: var(--pub-fg);
+}
+
+.job-description h1 { font-size: 1.5em; }
+.job-description h2 { font-size: 1.25em; }
+.job-description h3 { font-size: 1.1em; }
+
+.job-description a {
+  color: var(--pub-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.job-description a:hover {
+  opacity: 0.8;
+}
+
+.job-description hr {
+  border: none;
+  border-top: 1px solid var(--pub-border);
+  margin: 1.5em 0;
+}
+
+.job-description strong,
+.job-description b {
+  font-weight: 600;
+  color: var(--pub-fg);
+}
+
 /* ─── Scrollbar ─── */
 ::-webkit-scrollbar {
   width: 8px;

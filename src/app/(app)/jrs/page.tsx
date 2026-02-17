@@ -3,9 +3,9 @@ import { JRsClient } from "./jrs-client";
 
 export const dynamic = "force-dynamic";
 
-const JR_COLUMNS = "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_by_name, created_at";
+const JR_COLUMNS = "id, jr_number, position_name_text, min_years_exp, comp_range, num_open_positions, preferred_cities, mandatory_technologies, optional_technologies, engagement_type, priority, hiring_industry_type, target_closure_date, naukri_post_status, linkedin_post_status, share_with_partners, published_on_website, status_id, client_id, created_by_name, created_at, updated_at";
 
-type SortField = "created_at" | "priority" | "target_closure_date";
+type SortField = "updated_at" | "created_at" | "priority" | "target_closure_date";
 
 async function getJRsAndLookups(params: Record<string, string | string[] | undefined>) {
   const supabase = await createClient();
@@ -18,7 +18,7 @@ async function getJRsAndLookups(params: Record<string, string | string[] | undef
   const publishedParam = typeof params.published === "string" ? params.published : "";
   const naukriParam = typeof params.naukri === "string" ? params.naukri : "";
   const createdByParam = typeof params.createdBy === "string" ? params.createdBy : "";
-  const sortField = (typeof params.sort === "string" ? params.sort : "created_at") as SortField;
+  const sortField = (typeof params.sort === "string" ? params.sort : "updated_at") as SortField;
   const sortAsc = params.asc === "true";
 
   // Build filtered query

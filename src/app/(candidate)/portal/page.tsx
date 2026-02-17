@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardClient } from "./dashboard-client";
+import type { Insight } from "@/components/insight-card";
 
 export const dynamic = "force-dynamic";
 
@@ -51,12 +52,27 @@ export default async function PortalPage() {
 
   const completeness = totalFields > 0 ? Math.round((filledCount / totalFields) * 100) : 0;
 
+  // Fetch cached career insights
+  let insights: Insight[] = [];
+  if (candidate) {
+    const { data: cachedInsights } = await supabase
+      .from("candidate_insights")
+      .select("id, insight_type, title, body, cta_label, cta_url, relevance_score")
+      .eq("candidate_id", candidate.id)
+      .gt("expires_at", new Date().toISOString())
+      .is("dismissed_at", null)
+      .order("relevance_score", { ascending: false })
+      .limit(5);
+    insights = (cachedInsights || []) as Insight[];
+  }
+
   return (
     <DashboardClient
       candidate={candidate}
       completeness={completeness}
       filledCount={filledCount}
       totalFields={totalFields}
+      insights={insights}
     />
   );
 }

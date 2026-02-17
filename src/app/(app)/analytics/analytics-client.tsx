@@ -79,11 +79,12 @@ const tooltipStyle = {
   fontSize: "12px",
 };
 
-function formatLPA(value: number): string {
+function formatINR(value: number): string {
   if (value === 0) return "—";
-  if (value >= 100) return `₹${(value / 100).toFixed(1)}Cr`;
-  if (value >= 1) return `₹${value.toFixed(1)}L`;
-  return `₹${(value * 100).toFixed(0)}K`;
+  if (value >= 1_00_00_000) return `₹${(value / 1_00_00_000).toFixed(1)}Cr`;
+  if (value >= 1_00_000) return `₹${(value / 1_00_000).toFixed(1)}L`;
+  if (value >= 1_000) return `₹${(value / 1_000).toFixed(0)}K`;
+  return `₹${value.toLocaleString("en-IN")}`;
 }
 
 function formatCompact(n: number): string {
@@ -162,10 +163,10 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
         />
         <KPICard
           title="Total Revenue"
-          value={formatLPA(data.totals.totalRevenue)}
+          value={formatINR(data.totals.totalRevenue)}
           subtext={
             data.totals.totalConversions > 0
-              ? `${formatLPA(data.totals.totalRevenue / data.totals.totalConversions)} per hire`
+              ? `${formatINR(data.totals.totalRevenue / data.totals.totalConversions)} per hire`
               : "No closures"
           }
           icon={<DollarSign className="h-4 w-4" />}
@@ -239,7 +240,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
                           {r.conversionRate}%
                         </Badge>
                       </td>
-                      <td className="py-2.5 pr-4 text-right">{formatLPA(r.revenue)}</td>
+                      <td className="py-2.5 pr-4 text-right">{formatINR(r.revenue)}</td>
                       <td className="py-2.5 text-right">
                         {r.avgTimeToHireDays > 0 ? `${r.avgTimeToHireDays}d` : "—"}
                       </td>

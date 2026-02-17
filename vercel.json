@@ -1,0 +1,28 @@
+{
+  "crons": [
+    {
+      "path": "/api/jobs/scrape",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/match/auto-score",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/intelligence/aggregate",
+      "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/intelligence/scrape-adzuna",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/intelligence/scrape-tech-trends",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/intelligence/scrape-ambitionbox",
+      "schedule": "0 8 * * 0"
+    }
+  ]
+}

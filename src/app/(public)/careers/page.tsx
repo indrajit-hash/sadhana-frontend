@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { CareersClient } from "./careers-client";
+import { JsonLd, breadcrumbJsonLd } from "@/lib/jsonld";
 
 export const revalidate = 300;
 
@@ -8,6 +9,13 @@ export const metadata: Metadata = {
   title: "Careers | Airful",
   description:
     "Browse open positions at Airful. Find your next opportunity in tech, engineering, and more.",
+  alternates: { canonical: "/careers" },
+  openGraph: {
+    title: "Careers at Airful",
+    description:
+      "Browse open positions at Airful. Find your next opportunity in tech, engineering, and more.",
+    url: "/careers",
+  },
 };
 
 async function getPublishedJRs() {
@@ -24,5 +32,15 @@ async function getPublishedJRs() {
 
 export default async function CareersPage() {
   const jobs = await getPublishedJRs();
-  return <CareersClient jobs={jobs} />;
+  return (
+    <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", url: "https://airful.work" },
+          { name: "Careers", url: "https://airful.work/careers" },
+        ])}
+      />
+      <CareersClient jobs={jobs} />
+    </>
+  );
 }

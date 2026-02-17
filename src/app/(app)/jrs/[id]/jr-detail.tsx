@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
+
   Users,
   Target,
   Sparkles,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
@@ -25,7 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { InlineEdit } from "@/components/ui/inline-edit";
-import { getStageForStatus, getStageName } from "@/lib/types";
+import { getStageForStatus } from "@/lib/types";
 import type { JobRequisition, JRLookupData, PipelineStage, Comment } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -114,13 +114,6 @@ export function JRDetail({
     <div className="flex h-full flex-col">
       {/* Top bar */}
       <div className="flex items-center gap-3 border-b border-border px-6 py-3">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/jrs">
-            <ArrowLeft className="mr-1 h-4 w-4" />
-            Back
-          </Link>
-        </Button>
-        <Separator orientation="vertical" className="h-5" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-mono text-sm text-primary font-medium">
@@ -582,7 +575,7 @@ export function JRDetail({
                       <TableHead className="w-[160px]">Skills</TableHead>
                       <TableHead className="w-[120px]">Location</TableHead>
                       <TableHead className="w-[80px] text-right">Exp</TableHead>
-                      <TableHead className="w-[100px]">Stage</TableHead>
+                      <TableHead className="w-[100px]">Status</TableHead>
                       <TableHead className="w-[100px]">Source</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -635,7 +628,7 @@ export function JRDetail({
                               variant="outline"
                               className={`text-[10px] ${STAGE_COLORS[stage]}`}
                             >
-                              {getStageName(stage)}
+                              {c.general_status || "New"}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">

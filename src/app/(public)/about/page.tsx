@@ -7,6 +7,13 @@ export const metadata: Metadata = {
   title: "About | Airful",
   description:
     "Airful is a technology-driven staffing company that helps businesses scale with the right people through AI-powered recruitment and deep industry expertise.",
+  alternates: { canonical: "/about" },
+  openGraph: {
+    title: "About Airful",
+    description:
+      "Technology-driven staffing company with 26,000+ pre-screened professionals across 383+ technologies.",
+    url: "/about",
+  },
 };
 
 export default function AboutPage() {

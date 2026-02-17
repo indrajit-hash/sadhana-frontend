@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Upload, FileText, X, Sparkles } from "lucide-react";
+import { Loader2, Upload, FileText, X, Sparkles } from "lucide-react";
 import type { ParsedResume } from "@/lib/resume-parse-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
+
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
@@ -253,13 +253,6 @@ export default function NewCandidatePage() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 border-b border-border px-6 py-3">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/candidates">
-            <ArrowLeft className="mr-1 h-4 w-4" />
-            Back
-          </Link>
-        </Button>
-        <Separator orientation="vertical" className="h-5" />
         <h1 className="text-base font-semibold tracking-tight">Add Candidate</h1>
       </div>
 

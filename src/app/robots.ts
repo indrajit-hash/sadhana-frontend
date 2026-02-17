@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/"],
+        disallow: ["/api/", "/login", "/signup", "/dashboard", "/candidates", "/jrs", "/outreach", "/analytics", "/admin"],
       },
     ],
     sitemap: "https://airful.work/sitemap.xml",

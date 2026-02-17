@@ -45,7 +45,8 @@ async function getJR(id: string) {
         "id, full_name, first_name, email, city_of_residence, years_experience, tech_stack, general_status, source_name"
       )
       .ilike("suitable_for_jr", `%${jrNumber}%`)
-      .limit(50);
+      .order("updated_at", { ascending: false })
+      .limit(500);
     taggedCandidates = data || [];
   }
 

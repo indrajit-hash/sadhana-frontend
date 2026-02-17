@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   User,
@@ -9,8 +10,10 @@ import {
   MapPin,
   Clock,
   Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { InsightCard, type Insight } from "@/components/insight-card";
 
 interface CandidateData {
   id: string;
@@ -35,6 +38,7 @@ interface DashboardClientProps {
   completeness: number;
   filledCount: number;
   totalFields: number;
+  insights: Insight[];
 }
 
 const QUICK_ACTIONS = [
@@ -69,9 +73,12 @@ export function DashboardClient({
   completeness,
   filledCount,
   totalFields,
+  insights: initialInsights,
 }: DashboardClientProps) {
   const user = useAuth();
   const firstName = user.displayName.split(" ")[0];
+  const [insights, setInsights] = useState<Insight[]>(initialInsights);
+  const [generating, setGenerating] = useState(false);
 
   // SVG ring chart dimensions
   const size = 120;
@@ -84,6 +91,35 @@ export function DashboardClient({
   const primaryRole = candidate?.tech_stack
     ? candidate.tech_stack.split(",")[0].trim()
     : null;
+
+  async function generateInsights() {
+    setGenerating(true);
+    try {
+      const res = await fetch("/api/intelligence/generate", {
+        method: "POST",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.insights && Array.isArray(data.insights)) {
+          setInsights(data.insights);
+        }
+      }
+    } catch {
+      // Silently fail — user can retry
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  async function handleDismissInsight(insightId: string) {
+    setInsights((prev) => prev.filter((i) => i.id !== insightId));
+    // Fire-and-forget: mark as dismissed in DB
+    fetch("/api/intelligence/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ insightId }),
+    }).catch(() => {});
+  }
 
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
@@ -226,12 +262,30 @@ export function DashboardClient({
         </div>
       )}
 
-      {/* Career Intelligence Feed Placeholder */}
+      {/* Career Intelligence Feed */}
       <div className="rounded-lg border border-border bg-card p-5">
-        <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-1.5">
-          <Sparkles className="h-4 w-4 text-primary" />
-          Career Intelligence
-        </h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
+            <Sparkles className="h-4 w-4 text-primary" />
+            Career Intelligence
+          </h3>
+          {candidate && (
+            <button
+              onClick={generateInsights}
+              disabled={generating}
+              className="flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`}
+              />
+              {generating
+                ? "Generating..."
+                : insights.length > 0
+                  ? "Refresh"
+                  : "Generate now"}
+            </button>
+          )}
+        </div>
         {!candidate ? (
           <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
             <p className="text-sm text-muted-foreground">
@@ -245,14 +299,22 @@ export function DashboardClient({
               Set up your profile &rarr;
             </Link>
           </div>
+        ) : insights.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {insights.map((insight) => (
+              <InsightCard
+                key={insight.id}
+                insight={insight}
+                onDismiss={handleDismissInsight}
+              />
+            ))}
+          </div>
         ) : (
           <div className="rounded-lg bg-secondary/20 p-4 text-center">
             <p className="text-sm text-muted-foreground">
-              Personalized career insights, salary benchmarks, and market trends
-              are coming soon.
-            </p>
-            <p className="text-xs text-muted-foreground/70 mt-2">
-              Coming in Phase 2
+              {generating
+                ? "Analyzing market data and generating personalized insights..."
+                : "Click \"Generate now\" to get personalized career insights based on current market data."}
             </p>
           </div>
         )}

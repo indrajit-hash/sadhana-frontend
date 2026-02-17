@@ -14,6 +14,7 @@ const navItems = [
   { label: "About", href: "/about" },
   { label: "Case Studies", href: "/case-studies" },
   { label: "Careers", href: "/careers" },
+  { label: "Jobs", href: "/jobs" },
 ];
 
 export default function PublicHeader() {

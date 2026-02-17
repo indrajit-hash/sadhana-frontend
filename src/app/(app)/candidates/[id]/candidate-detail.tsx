@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
+
   Mail,
   Phone,
   MapPin,
@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InlineEdit } from "@/components/ui/inline-edit";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getStageForStatus, getStageName, INTERVIEW_TYPE_LABELS, INTERVIEW_TYPE_COLORS, PIPELINE_STAGES } from "@/lib/types";
+import { getStageForStatus, INTERVIEW_TYPE_LABELS, INTERVIEW_TYPE_COLORS, PIPELINE_STAGES } from "@/lib/types";
 import type { Candidate, CandidateLookupData, PipelineStage, Interview, InterviewType, Comment } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -274,6 +274,54 @@ function emptyInterview(candidateId: string, organizationId: string): Omit<Inter
   };
 }
 
+// ─── Outreach Email Card (expandable) ───
+function OutreachEmailCard({ comm }: { comm: CandidateCommunication }) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <SectionCard className="p-3">
+      <button
+        type="button"
+        className="w-full text-left"
+        onClick={() => setExpanded((e) => !e)}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium truncate">{comm.subject}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              To: {comm.recipient_email}
+              {comm.sent_at && (
+                <> · {new Date(comm.sent_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Badge
+              variant="outline"
+              className={`text-[10px] ${OUTREACH_STATUS_COLORS[comm.status] || ""}`}
+            >
+              {comm.status}
+            </Badge>
+            {expanded ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+          </div>
+        </div>
+        {!expanded && comm.body && (
+          <p className="text-xs text-muted-foreground mt-2 whitespace-pre-wrap line-clamp-2">
+            {comm.body}
+          </p>
+        )}
+      </button>
+      {expanded && (
+        <div className="mt-3 pt-3 border-t border-border">
+          <p className="text-xs text-foreground/80 whitespace-pre-wrap leading-relaxed">
+            {comm.body}
+          </p>
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
 export function CandidateDetail({
   candidate: initialCandidate,
   technologies,
@@ -393,6 +441,22 @@ export function CandidateDetail({
       return false;
     }
     toast.success("Updated");
+
+    // Auto-set closure_date when status moves to closed/offer (if not already set)
+    if (fieldName === "general_status" && typeof value === "string") {
+      const closedStatuses = new Set<string>([
+        ...PIPELINE_STAGES.closed,
+        ...PIPELINE_STAGES.offer,
+      ]);
+      if (closedStatuses.has(value) && !c.closure_date) {
+        const today = new Date().toISOString().slice(0, 10);
+        await supabase
+          .from("candidates")
+          .update({ closure_date: today })
+          .eq("id", c.id);
+        setC((cur) => ({ ...cur, closure_date: today }));
+      }
+    }
 
     // Auto-populate CNX fields when tagged to a CNX JR
     if (fieldName === "suitable_for_jr" && typeof value === "string" && value.toUpperCase().includes("CNX")) {
@@ -610,18 +674,11 @@ export function CandidateDetail({
     <div className="flex h-full flex-col">
       {/* Top bar */}
       <div className="flex items-center gap-3 border-b border-border px-6 py-3">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/candidates">
-            <ArrowLeft className="mr-1 h-4 w-4" />
-            Back
-          </Link>
-        </Button>
-        <Separator orientation="vertical" className="h-5" />
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-semibold tracking-tight truncate">{name}</h1>
         </div>
         <Badge variant="outline" className={`${STAGE_COLORS[stage]}`}>
-          {c.general_status || getStageName(stage)}
+          {c.general_status || "New"}
         </Badge>
       </div>
 
@@ -1199,28 +1256,7 @@ export function CandidateDetail({
               {communications.length > 0 ? (
                 <div className="space-y-3">
                   {communications.map((comm) => (
-                    <SectionCard key={comm.id} className="p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{comm.subject}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            To: {comm.recipient_email}
-                            {comm.sent_at && (
-                              <> · {new Date(comm.sent_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</>
-                            )}
-                          </p>
-                        </div>
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] shrink-0 ${OUTREACH_STATUS_COLORS[comm.status] || ""}`}
-                        >
-                          {comm.status}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-2 whitespace-pre-wrap line-clamp-3">
-                        {comm.body}
-                      </p>
-                    </SectionCard>
+                    <OutreachEmailCard key={comm.id} comm={comm} />
                   ))}
                 </div>
               ) : (

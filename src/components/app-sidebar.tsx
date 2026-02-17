@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, Briefcase, BarChart3, Send, Shield, ChevronLeft, ChevronRight, LogOut } from "lucide-react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { LayoutDashboard, Users, Briefcase, BarChart3, Send, Shield, ChevronLeft, ChevronRight, ChevronDown, LogOut } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notification-bell";
 import { cn } from "@/lib/utils";
@@ -25,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { AuthUser } from "@/lib/auth-context";
+import type { SavedCandidateList } from "@/lib/types";
+import { filtersToSearchParams } from "@/lib/useUrlFilters";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, shortcut: "0" },
@@ -35,10 +36,12 @@ const NAV_ITEMS = [
   { href: "/admin", label: "Admin", icon: Shield, shortcut: "5" },
 ];
 
-export function AppSidebar({ user }: { user: AuthUser }) {
+export function AppSidebar({ user, savedLists }: { user: AuthUser; savedLists: Pick<SavedCandidateList, "id" | "name" | "filters">[] }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const [listsExpanded, setListsExpanded] = useState(false);
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -89,32 +92,26 @@ export function AppSidebar({ user }: { user: AuthUser }) {
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");
             const Icon = item.icon;
-
-            const linkContent = (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
-                  isActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {!collapsed && (
-                  <>
-                    <span className="flex-1">{item.label}</span>
-                    <kbd>{item.shortcut}</kbd>
-                  </>
-                )}
-              </Link>
-            );
+            const isCandidates = item.href === "/candidates";
+            const hasSavedLists = isCandidates && savedLists.length > 0;
 
             if (collapsed) {
+              const collapsedLink = (
+                <Link
+                  href={item.href}
+                  className={cn(
+                    "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
+                    isActive
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                      : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                </Link>
+              );
               return (
                 <Tooltip key={item.href}>
-                  <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
+                  <TooltipTrigger asChild>{collapsedLink}</TooltipTrigger>
                   <TooltipContent side="right" sideOffset={8}>
                     {item.label}{" "}
                     <kbd className="ml-1">{item.shortcut}</kbd>
@@ -123,7 +120,61 @@ export function AppSidebar({ user }: { user: AuthUser }) {
               );
             }
 
-            return linkContent;
+            return (
+              <div key={item.href}>
+                <div className="flex items-center">
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      "flex h-9 flex-1 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
+                      isActive
+                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                        : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="flex-1">{item.label}</span>
+                    <kbd>{item.shortcut}</kbd>
+                  </Link>
+                  {hasSavedLists && (
+                    <button
+                      onClick={() => setListsExpanded(!listsExpanded)}
+                      className="flex h-9 w-7 items-center justify-center rounded-md text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors"
+                    >
+                      <ChevronDown
+                        className={cn(
+                          "h-3 w-3 transition-transform",
+                          listsExpanded && "rotate-180"
+                        )}
+                      />
+                    </button>
+                  )}
+                </div>
+                {hasSavedLists && listsExpanded && (
+                  <div className="ml-5 mt-0.5 flex flex-col gap-0.5 border-l border-sidebar-border pl-2 max-h-40 overflow-y-auto">
+                    {savedLists.map((list) => {
+                      const search = filtersToSearchParams(list.filters);
+                      const listHref = "/candidates" + (search ? "?" + search : "");
+                      const isListActive = pathname === "/candidates" && searchParams.toString() === search;
+                      return (
+                        <Link
+                          key={list.id}
+                          href={listHref}
+                          className={cn(
+                            "flex h-7 items-center rounded-md px-2 text-xs transition-colors truncate",
+                            isListActive
+                              ? "text-sidebar-accent-foreground bg-sidebar-accent/60"
+                              : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
+                          )}
+                        >
+                          {list.name}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
           })}
         </nav>
 

@@ -37,7 +37,7 @@ export default async function AnalyticsPage({
   const candidatesQuery = supabase
     .from("candidates")
     .select(
-      "sourcer_id, general_status, source_name, created_at, closure_date, revenue_per_candidate, date_of_joining"
+      "sourcer_id, general_status, source_name, created_at, closure_date, revenue_per_candidate, date_of_joining, suitable_for_jr"
     )
     .not("sourcer_id", "is", null);
 
@@ -45,15 +45,34 @@ export default async function AnalyticsPage({
     candidatesQuery.gte("created_at", startDate);
   }
 
-  const [candidatesRes, sourcersRes] = await Promise.all([
+  const [candidatesRes, sourcersRes, jrRevenueRes] = await Promise.all([
     candidatesQuery.limit(10000),
     supabase
       .from("team_members")
       .select("id, first_name, last_name"),
+    supabase
+      .from("job_requisitions")
+      .select("jr_number, est_revenue_per_candidate")
+      .not("est_revenue_per_candidate", "is", null),
   ]);
 
   const candidates = candidatesRes.data || [];
   const sourcers = sourcersRes.data || [];
+
+  // Build JR revenue lookup: jr_number → est_revenue_per_candidate
+  const jrRevenue: Record<string, number> = {};
+  for (const jr of jrRevenueRes.data || []) {
+    if (jr.jr_number && jr.est_revenue_per_candidate) {
+      jrRevenue[jr.jr_number] = jr.est_revenue_per_candidate;
+    }
+  }
+
+  // Helper: get revenue for a candidate (actual > JR estimate > 0)
+  function getRevenue(c: (typeof candidates)[0]): number {
+    if (c.revenue_per_candidate) return c.revenue_per_candidate;
+    if (c.suitable_for_jr && jrRevenue[c.suitable_for_jr]) return jrRevenue[c.suitable_for_jr];
+    return 0;
+  }
 
   // Build sourcer name lookup
   const sourcerNames: Record<string, string> = {};
@@ -82,10 +101,9 @@ export default async function AnalyticsPage({
       const conversions = cands.filter((c) =>
         closedStatuses.has(c.general_status || "")
       ).length;
-      const revenue = cands.reduce(
-        (sum, c) => sum + (c.revenue_per_candidate || 0),
-        0
-      );
+      const revenue = cands
+        .filter((c) => closedStatuses.has(c.general_status || ""))
+        .reduce((sum, c) => sum + getRevenue(c), 0);
 
       // Time to hire: days from created_at to closure_date (for closed candidates)
       const hireTimes = cands
@@ -176,10 +194,9 @@ export default async function AnalyticsPage({
     totalConversions: candidates.filter((c) =>
       closedStatuses.has(c.general_status || "")
     ).length,
-    totalRevenue: candidates.reduce(
-      (sum, c) => sum + (c.revenue_per_candidate || 0),
-      0
-    ),
+    totalRevenue: candidates
+      .filter((c) => closedStatuses.has(c.general_status || ""))
+      .reduce((sum, c) => sum + getRevenue(c), 0),
     avgTimeToHire: (() => {
       const times = candidates
         .filter((c) => c.closure_date && c.created_at)

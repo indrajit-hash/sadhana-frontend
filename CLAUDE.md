@@ -50,11 +50,16 @@ src/app/
 ├── globals.css             # Dark warm stone theme (oklch palette)
 ├── page.tsx                # Redirects to /candidates
 ├── api/
+│   ├── jobs/scrape/        # GET: Cron-triggered scraper for 4 job sources (CRON_SECRET auth)
 │   ├── match/score/        # POST: AI candidate-JR match scoring
 │   ├── outreach/send/      # POST: Send email via Resend, log to candidate_communications
 │   ├── resume/extract/     # POST: PDF/DOCX text extraction (pdfjs-dist)
 │   ├── resume/parse/       # POST: Resume → structured data via LLM
 │   └── search/parse/       # POST: NL query → ParsedSearch JSON
+├── (public)/
+│   └── jobs/
+│       ├── page.tsx + jobs-client.tsx           # Aggregated external jobs listing
+│       └── [id]/page.tsx + job-detail.tsx       # External job detail (SEO)
 └── (app)/
     ├── layout.tsx           # App shell (sidebar + command palette)
     ├── dashboard/
@@ -90,17 +95,18 @@ src/lib/
 ├── ai-match-types.ts  # AIMatchResult, MatchWeights, scoreColor() for AI matching
 ├── llm-utils.ts       # Shared LLM utilities (extractJson — handles think tags, fences, raw JSON)
 ├── activity-log.ts    # logActivity() helper for activity_log table
-├── outreach-types.ts  # Email template + communication types
-└── utils.ts           # cn() — clsx + tailwind-merge
+├── outreach-types.ts      # Email template + communication types
+├── external-job-types.ts  # ExternalJob interface, list columns, source labels
+└── utils.ts               # cn() — clsx + tailwind-merge
 
 src/components/
-├── app-sidebar.tsx       # Main sidebar with nav, user menu, NotificationBell, ThemeToggle
+├── app-sidebar.tsx       # Main sidebar with nav, user menu, NotificationBell, ThemeToggle, saved list sub-nav
 ├── command-palette.tsx   # ⌘K command palette
 ├── activity-timeline.tsx # Polymorphic activity log display
 ├── comments-section.tsx  # Flat comment thread with @mentions (add/delete, Cmd+Enter, mention autocomplete)
 ├── mention-autocomplete.tsx # @mention autocomplete dropdown + parseMentions() + CommentBody renderer
 ├── notification-bell.tsx # Bell icon + popover with notification list (30s polling)
-├── inline-edit.tsx       # Click-to-edit fields (text, number, select, date, textarea)
+├── inline-edit.tsx       # Click-to-edit fields (text, number, searchable combobox select, date, textarea)
 ├── outreach-modal.tsx    # Send email dialog with template selection + variable substitution
 ├── theme-toggle.tsx      # Dark/Light/System toggle
 └── ui/                   # shadcn/ui primitives (don't modify directly)
@@ -120,6 +126,7 @@ src/components/
 - Client-side: `createClient()` from `@/lib/supabase/client` (browser singleton)
 - Use `CANDIDATE_COLUMNS` constant for list queries (excludes `resume_text` to avoid large payloads)
 - Detail pages use `select("*")` to get all fields including `resume_text`
+- Default sort: `updated_at` descending (Date Modified) for both Candidates and JRs. URL omits sort param when using default.
 - Pagination via `.range()` with 100 items per page
 - Search via `.or()` with ILIKE across multiple columns
 - Error handling: destructure `{ data, error, count }`, check for null/error, cast types
@@ -132,6 +139,13 @@ src/components/
 - For direct queries: `.select("id, display_name")` and map `display_name` → `full_name` in code
 - **PostgREST schema cache:** New table FK relationships may not be recognized immediately. Avoid FK join hints on new tables — use plain `.select("*")` and resolve related data with separate queries.
 
+### Team Members Table
+
+- `candidates.sourcer_id` references `team_members.id` (NOT `profiles.id`)
+- `team_members` has `first_name`, `last_name`, `is_active` — no `display_name`
+- `profiles.team_member_id` is null for all rows — do NOT use it to find team members
+- Sourcer dropdown: query `team_members` with `.eq("is_active", true)`, display `first_name + last_name`
+
 ### Styling
 
 - Tailwind CSS v4 with custom CSS variables (oklch color space)
@@ -141,6 +155,7 @@ src/components/
 - Semi-transparent backgrounds for badges/status: `bg-blue-500/15 text-blue-400 border-blue-500/20`
 - shadcn/ui components with `variant` and `size` props
 - **Radix UI Portal Fix:** Portaled components (Dialog, Select, Popover, DropdownMenu) need explicit backgrounds in `src/app/(app)/dashboard.css` via `[data-slot="X-content"]` selectors — Tailwind v4 CSS variables don't resolve in portals
+- **InlineEdit selects use Combobox pattern:** `Popover` + `Command` (cmdk) instead of Radix `Select`. Search input auto-focuses, fuzzy-filters options as you type. Use `CommandItem value={opt.label}` (label, not ID) so cmdk can match against display text.
 
 ### File Naming
 
@@ -149,6 +164,14 @@ src/components/
 - Detail components: `*-detail.tsx` (e.g., `candidate-detail.tsx`)
 - Shared components: `src/components/` kebab-case
 - UI primitives: `src/components/ui/` (shadcn/ui, don't modify directly)
+
+### External HTML Content
+
+- **Job descriptions from external APIs must be sanitized before rendering** — use `sanitize-html` in the server component, pass sanitized string to client via prop
+- Whitelist approach: only allow formatting tags (`p`, `br`, `ul/ol/li`, `h1`–`h6`, `strong/b/em/i`, `a`, `div`, `span`, `hr`)
+- Links get `target="_blank" rel="noopener noreferrer"` via `transformTags`
+- Typography styles in `.job-description` class in `public.css`
+- Fall back to `description_plain` with `whitespace-pre-wrap` when no HTML exists
 
 ### Error Handling
 
@@ -166,6 +189,8 @@ src/components/
 
 - `useCallback` with proper dependency arrays
 - Search debouncing via `useRef<NodeJS.Timeout>` with cleanup
+- URL filter sync via `useUrlFilters` hook in `src/lib/useUrlFilters.ts` — `replaceState(window.history.state, ...)` + `popstate` listener (NEVER `pushState(null, ...)` — breaks Next.js App Router)
+- `staleTimes.dynamic: 30` in `next.config.ts` — restores client-side router cache for back/forward navigation
 - Loading states: `Loader2` icon with `animate-spin` class
 - Empty states: centered icon + message pattern
 
@@ -196,7 +221,10 @@ src/components/
 | email_templates | ~10 | Reusable email templates with variable placeholders |
 | comments | growing | Flat comments on candidates/JRs (entity_type + entity_id) |
 | notifications | growing | In-app notifications (recipient-scoped RLS) |
+| team_members | ~13 | Internal team (first_name, last_name, is_active). FK target for candidates.sourcer_id |
+| saved_candidate_lists | growing | Per-user saved filter snapshots (name, filters JSONB, created_by) |
 | cnx_recruiters | ~10 | Concentrix recruiter contacts (name, email, phone, status) |
+| external_jobs | ~350 | Scraped job listings from 4 sources. Public-read RLS, service-role write. UNIQUE(source, source_id). Vercel Cron every 6h |
 
 ### Important Fields
 
@@ -204,6 +232,8 @@ src/components/
 - `candidates.resume_text` — Extracted text from PDF/DOCX, used in search
 - `candidates.general_status` — Maps to 7 pipeline stages via `PIPELINE_STAGES` in types.ts
 - `candidates.tech_stack` — Comma-separated skills string (searchable via ILIKE)
+- `candidates.sourcer_id` — FK to `team_members.id` (NOT `profiles.id`)
+- `candidates.suitable_for_client` — Free-text client name (filtered via ILIKE against `clients.name`)
 
 ### Supabase Storage
 
@@ -264,6 +294,10 @@ LLM_MODEL            # google/gemma-3-27b-it
 # Used for: Candidate email outreach
 RESEND_API_KEY       # Resend API key (re_...)
 RESEND_FROM_EMAIL    # Verified sender email (hello@airful.work)
+
+# Vercel Cron — server-side only
+# Used for: Job scraper authentication
+CRON_SECRET          # Random 32+ char string for cron endpoint auth
 ```
 
 ## Common Tasks

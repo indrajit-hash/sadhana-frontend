@@ -2,17 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PubContainer } from "@/components/public/ui/pub-container";
 import { PubBadge } from "@/components/public/ui/pub-badge";
+import { JsonLd, breadcrumbJsonLd } from "@/lib/jsonld";
 import { caseStudies } from "@/data/case-studies";
 
 export const metadata: Metadata = {
   title: "Case Studies | Airful",
   description:
     "See how Airful has helped companies build teams, scale operations, and find exceptional talent across industries.",
+  alternates: { canonical: "/case-studies" },
+  openGraph: {
+    title: "Case Studies",
+    description:
+      "See how Airful has helped companies build teams, scale operations, and find exceptional talent.",
+    url: "/case-studies",
+  },
 };
 
 export default function CaseStudiesPage() {
   return (
     <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", url: "https://airful.work" },
+          { name: "Case Studies", url: "https://airful.work/case-studies" },
+        ])}
+      />
       {/* ── Hero ── */}
       <section className="py-24 lg:py-32">
         <PubContainer>

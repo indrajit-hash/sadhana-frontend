@@ -42,9 +42,10 @@ import { createClient } from "@/lib/supabase/client";
 
 const supabase = createClient();
 
-type SortField = "created_at" | "priority" | "target_closure_date";
+type SortField = "updated_at" | "created_at" | "priority" | "target_closure_date";
 
 const SORT_OPTIONS: { value: SortField; label: string; defaultAsc: boolean }[] = [
+  { value: "updated_at", label: "Date Modified", defaultAsc: false },
   { value: "created_at", label: "Date Created", defaultAsc: false },
   { value: "priority", label: "Priority", defaultAsc: true },
   { value: "target_closure_date", label: "Target Closure", defaultAsc: true },
@@ -109,7 +110,7 @@ export function JRsClient({
   const [createdByFilters, setCreatedByFilters] = useState<string[]>(deserializeStringArray(initParams.createdBy));
 
   // Sorting — initialized from URL params
-  const [sortField, setSortField] = useState<SortField>((initParams.sort as SortField) || "created_at");
+  const [sortField, setSortField] = useState<SortField>((initParams.sort as SortField) || "updated_at");
   const [sortAsc, setSortAsc] = useState(initParams.asc === "true");
 
   const searchTimeout = useRef<NodeJS.Timeout>(null);
@@ -125,7 +126,7 @@ export function JRsClient({
       const pub = deserializeBooleanOrNull(params.published);
       const n = deserializeStringArray(params.naukri);
       const cb = deserializeStringArray(params.createdBy);
-      const sf = (params.sort as SortField) || "created_at";
+      const sf = (params.sort as SortField) || "updated_at";
       const sa = params.asc === "true";
       setQuery(q); setStatusFilters(s); setPriorityFilters(p);
       setClientFilters(c); setPublishedFilter(pub); setNaukriFilters(n);
@@ -239,7 +240,7 @@ export function JRsClient({
   // matches the URL state.
   useEffect(() => {
     const params = Object.fromEntries(new URLSearchParams(window.location.search));
-    const hasFilters = params.q || params.status || params.priority || params.client || params.published || params.naukri || params.createdBy || (params.sort && params.sort !== "created_at");
+    const hasFilters = params.q || params.status || params.priority || params.client || params.published || params.naukri || params.createdBy || (params.sort && params.sort !== "updated_at");
     if (hasFilters) {
       fetchJRs(
         params.q || "",
@@ -250,7 +251,7 @@ export function JRsClient({
         deserializeStringArray(params.naukri),
         deserializeStringArray(params.createdBy),
         0,
-        (params.sort as SortField) || "created_at",
+        (params.sort as SortField) || "updated_at",
         params.asc === "true"
       );
     }

@@ -78,3 +78,22 @@ export function deserializeBooleanOrNull(s: string | undefined): boolean | null 
   if (s === "false") return false;
   return null;
 }
+
+/**
+ * Converts a saved list's JSONB filters object into a URL search string.
+ * Used by the sidebar to build links like `/candidates?status=X&sourcer=Y`.
+ */
+export function filtersToSearchParams(filters: Record<string, unknown>): string {
+  const params = new URLSearchParams();
+  if (filters.q) params.set("q", String(filters.q));
+  if (Array.isArray(filters.status) && filters.status.length) params.set("status", filters.status.join(","));
+  if (Array.isArray(filters.sourcer) && filters.sourcer.length) params.set("sourcer", filters.sourcer.join(","));
+  if (Array.isArray(filters.client) && filters.client.length) params.set("client", filters.client.join(","));
+  if (filters.jr) params.set("jr", String(filters.jr));
+  if (filters.ctcMin != null) params.set("ctcMin", String(filters.ctcMin));
+  if (filters.ctcMax != null) params.set("ctcMax", String(filters.ctcMax));
+  if (Array.isArray(filters.createdBy) && filters.createdBy.length) params.set("createdBy", filters.createdBy.join(","));
+  if (filters.sort && filters.sort !== "updated_at") params.set("sort", String(filters.sort));
+  if (filters.asc) params.set("asc", "true");
+  return params.toString();
+}

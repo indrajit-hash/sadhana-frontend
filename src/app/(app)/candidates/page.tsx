@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { CANDIDATE_COLUMNS, PIPELINE_STAGES } from "@/lib/types";
-import type { Candidate, PipelineStage } from "@/lib/types";
+import { CANDIDATE_COLUMNS } from "@/lib/types";
+import type { Candidate, SavedCandidateList } from "@/lib/types";
 import { CandidatesClient } from "./candidates-client";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ interface ClientLookup {
   name: string;
 }
 
-type SortField = "created_at" | "full_name" | "years_experience" | "current_ctc_lpa" | "expected_ctc_lpa";
+type SortField = "updated_at" | "created_at" | "full_name" | "years_experience" | "current_ctc_lpa" | "expected_ctc_lpa";
 
 async function getCandidatesAndLookups(params: Record<string, string | string[] | undefined>): Promise<{
   candidates: Candidate[];
@@ -24,19 +24,20 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
   sourcers: Sourcer[];
   clients: ClientLookup[];
   creators: string[];
+  savedLists: SavedCandidateList[];
 }> {
   const supabase = await createClient();
 
   // Parse URL filter params
   const q = typeof params.q === "string" ? params.q : "";
-  const stageParam = typeof params.stage === "string" ? params.stage : "";
+  const statusParam = typeof params.status === "string" ? params.status : "";
   const sourcerParam = typeof params.sourcer === "string" ? params.sourcer : "";
   const clientParam = typeof params.client === "string" ? params.client : "";
   const jrParam = typeof params.jr === "string" ? params.jr : "";
   const ctcMin = typeof params.ctcMin === "string" ? Number(params.ctcMin) : null;
   const ctcMax = typeof params.ctcMax === "string" ? Number(params.ctcMax) : null;
   const createdByParam = typeof params.createdBy === "string" ? params.createdBy : "";
-  const sortField = (typeof params.sort === "string" ? params.sort : "created_at") as SortField;
+  const sortField = (typeof params.sort === "string" ? params.sort : "updated_at") as SortField;
   const sortAsc = params.asc === "true";
 
   // Build filtered query
@@ -49,16 +50,11 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
     );
   }
 
-  // Stage filters
-  if (stageParam) {
-    const stages = stageParam.split(",").filter(Boolean) as PipelineStage[];
-    if (stages.length > 0) {
-      const allStatuses = stages.flatMap(
-        (s) => (PIPELINE_STAGES[s] as unknown as string[]) || []
-      );
-      if (allStatuses.length > 0) {
-        builder = builder.in("general_status", allStatuses);
-      }
+  // Status filters
+  if (statusParam) {
+    const statuses = statusParam.split(",").filter(Boolean);
+    if (statuses.length > 0) {
+      builder = builder.in("general_status", statuses);
     }
   }
 
@@ -107,10 +103,9 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
       `full_name.ilike.%${q}%,email.ilike.%${q}%,tech_stack.ilike.%${q}%,city_of_residence.ilike.%${q}%,resume_text.ilike.%${q}%`
     );
   }
-  if (stageParam) {
-    const stages = stageParam.split(",").filter(Boolean) as PipelineStage[];
-    const allStatuses = stages.flatMap((s) => (PIPELINE_STAGES[s] as unknown as string[]) || []);
-    if (allStatuses.length > 0) countBuilder = countBuilder.in("general_status", allStatuses);
+  if (statusParam) {
+    const statuses = statusParam.split(",").filter(Boolean);
+    if (statuses.length > 0) countBuilder = countBuilder.in("general_status", statuses);
   }
   if (sourcerParam) {
     const ids = sourcerParam.split(",").filter(Boolean);
@@ -128,7 +123,7 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
     if (names.length > 0) countBuilder = countBuilder.in("created_by_name", names);
   }
 
-  const [dataRes, countRes, sourcersRes, clientsRes, creatorsRes] = await Promise.all([
+  const [dataRes, countRes, sourcersRes, clientsRes, creatorsRes, savedListsRes] = await Promise.all([
     builder
       .order(sortField, { ascending: sortAsc, nullsFirst: false })
       .limit(100),
@@ -146,6 +141,10 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
       .from("candidates")
       .select("created_by_name")
       .not("created_by_name", "is", null),
+    supabase
+      .from("saved_candidate_lists")
+      .select("*")
+      .order("name"),
   ]);
 
   // Deduplicate and sort creator names
@@ -159,6 +158,7 @@ async function getCandidatesAndLookups(params: Record<string, string | string[] 
     sourcers: (sourcersRes.data as Sourcer[]) || [],
     clients: (clientsRes.data as ClientLookup[]) || [],
     creators,
+    savedLists: (savedListsRes.data as SavedCandidateList[]) || [],
   };
 }
 
@@ -168,7 +168,7 @@ export default async function CandidatesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { candidates, totalCount, sourcers, clients, creators } = await getCandidatesAndLookups(params);
+  const { candidates, totalCount, sourcers, clients, creators, savedLists } = await getCandidatesAndLookups(params);
 
   return (
     <CandidatesClient
@@ -177,6 +177,7 @@ export default async function CandidatesPage({
       sourcers={sourcers}
       clients={clients}
       creators={creators}
+      initialSavedLists={savedLists}
     />
   );
 }

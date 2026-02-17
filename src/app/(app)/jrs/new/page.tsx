@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
@@ -30,7 +31,30 @@ export default function NewJRPage() {
     optional_technologies: "",
     jd_details: "",
     hiring_industry_type: "",
+    // CNX fields
+    cnx_recruiter_id: "",
+    cnx_requisition_id: "",
+    cnx_comp_grade: "",
+    cnx_job_function: "",
+    cnx_process: "",
+    cnx_vertical: "",
+    cnx_entity: "",
+    cnx_workday_link: "",
+    cnx_amcat_link: "",
   });
+
+  const isCnx = form.jr_number.toUpperCase().includes("CNX");
+  const [cnxRecruiters, setCnxRecruiters] = useState<{ id: string; name: string }[]>([]);
+
+  useEffect(() => {
+    if (!isCnx) return;
+    supabase
+      .from("cnx_recruiters")
+      .select("id, name")
+      .eq("status", "active")
+      .order("name")
+      .then(({ data }) => setCnxRecruiters(data || []));
+  }, [isCnx]);
 
   const set = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -61,6 +85,17 @@ export default function NewJRPage() {
       optional_technologies: form.optional_technologies.trim() || null,
       jd_details: form.jd_details.trim() || null,
       hiring_industry_type: form.hiring_industry_type.trim() || null,
+      ...(isCnx && {
+        cnx_recruiter_id: form.cnx_recruiter_id || null,
+        cnx_requisition_id: form.cnx_requisition_id.trim() || null,
+        cnx_comp_grade: form.cnx_comp_grade.trim() || null,
+        cnx_job_function: form.cnx_job_function.trim() || null,
+        cnx_process: form.cnx_process.trim() || null,
+        cnx_vertical: form.cnx_vertical.trim() || null,
+        cnx_entity: form.cnx_entity.trim() || null,
+        cnx_workday_link: form.cnx_workday_link.trim() || null,
+        cnx_amcat_link: form.cnx_amcat_link.trim() || null,
+      }),
     };
 
     const { data, error } = await supabase
@@ -92,13 +127,6 @@ export default function NewJRPage() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 border-b border-border px-6 py-3">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/jrs">
-            <ArrowLeft className="mr-1 h-4 w-4" />
-            Back
-          </Link>
-        </Button>
-        <Separator orientation="vertical" className="h-5" />
         <h1 className="text-base font-semibold tracking-tight">New Requisition</h1>
       </div>
 
@@ -269,6 +297,125 @@ export default function NewJRPage() {
               </div>
             </div>
           </div>
+
+          {/* Concentrix (conditional) */}
+          {isCnx && (
+            <div>
+              <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
+                Concentrix
+              </h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    CNX Recruiter
+                  </label>
+                  <Select
+                    value={form.cnx_recruiter_id}
+                    onValueChange={(v) => set("cnx_recruiter_id", v)}
+                  >
+                    <SelectTrigger className="h-9 bg-secondary/30">
+                      <SelectValue placeholder="Select recruiter" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {cnxRecruiters.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    CNX Requisition ID
+                  </label>
+                  <Input
+                    value={form.cnx_requisition_id}
+                    onChange={(e) => set("cnx_requisition_id", e.target.value)}
+                    placeholder="R1699404"
+                    className="h-9 bg-secondary/30"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    Comp Grade
+                  </label>
+                  <Input
+                    value={form.cnx_comp_grade}
+                    onChange={(e) => set("cnx_comp_grade", e.target.value)}
+                    placeholder="CL8A"
+                    className="h-9 bg-secondary/30"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    Job Function
+                  </label>
+                  <Input
+                    value={form.cnx_job_function}
+                    onChange={(e) => set("cnx_job_function", e.target.value)}
+                    placeholder="WFM"
+                    className="h-9 bg-secondary/30"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    Process
+                  </label>
+                  <Input
+                    value={form.cnx_process}
+                    onChange={(e) => set("cnx_process", e.target.value)}
+                    placeholder="Support"
+                    className="h-9 bg-secondary/30"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    Vertical
+                  </label>
+                  <Input
+                    value={form.cnx_vertical}
+                    onChange={(e) => set("cnx_vertical", e.target.value)}
+                    placeholder="Support"
+                    className="h-9 bg-secondary/30"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    Entity
+                  </label>
+                  <Input
+                    value={form.cnx_entity}
+                    onChange={(e) => set("cnx_entity", e.target.value)}
+                    placeholder="CNX Technologies"
+                    className="h-9 bg-secondary/30"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    Workday Link
+                  </label>
+                  <Input
+                    value={form.cnx_workday_link}
+                    onChange={(e) => set("cnx_workday_link", e.target.value)}
+                    placeholder="https://cnx.wd1.myworkdayjobs.com/..."
+                    className="h-9 bg-secondary/30"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    AMCAT Link
+                  </label>
+                  <Input
+                    value={form.cnx_amcat_link}
+                    onChange={(e) => set("cnx_amcat_link", e.target.value)}
+                    placeholder="https://..."
+                    className="h-9 bg-secondary/30"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* JD */}
           <div>

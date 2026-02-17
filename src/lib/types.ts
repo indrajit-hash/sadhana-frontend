@@ -352,3 +352,13 @@ export function getStageForStatus(status: string | null): PipelineStage {
   }
   return "new";
 }
+
+export interface SavedCandidateList {
+  id: string;
+  organization_id: string;
+  created_by: string;
+  name: string;
+  filters: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
