@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -35,6 +36,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .eq("id", user.id)
     .single();
 
+  // Candidates should use the candidate portal, not recruiter dashboard
+  if (profile?.role === "candidate") {
+    redirect("/portal");
+  }
+
   if (profile?.organization_id) {
     organizationId = profile.organization_id;
   } else {
@@ -53,6 +59,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     user.email?.split("@")[0] ||
     "User";
 
+  // Fetch per-user saved candidate lists for sidebar sub-nav
+  const { data: savedLists } = await supabase
+    .from("saved_candidate_lists")
+    .select("id, name, filters")
+    .eq("created_by", user.id)
+    .order("name");
+
   const authUser = {
     id: user.id,
     email: user.email || "",
@@ -65,7 +78,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <ThemeProvider>
       <AuthProvider user={authUser}>
         <div className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased flex h-screen overflow-hidden`}>
-          <AppSidebar user={authUser} />
+          <Suspense fallback={null}>
+            <AppSidebar user={authUser} savedLists={savedLists || []} />
+          </Suspense>
           <main className="flex-1 overflow-auto">{children}</main>
           <CommandPalette />
           <Toaster position="bottom-right" />
