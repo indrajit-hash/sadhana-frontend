@@ -6,7 +6,7 @@ import { updateSession } from "@/lib/supabase/middleware";
 const DASHBOARD_ROUTES = ["/dashboard", "/candidates", "/jrs", "/analytics", "/outreach", "/admin"];
 // Routes that belong to the public site (airful.work)
 const PUBLIC_ROUTES = ["/about", "/careers", "/case-studies", "/privacy", "/terms"];
-// Routes for the candidate portal (my.airful.work)
+// Routes for the candidate portal (hub.airful.work)
 const CANDIDATE_PORTAL_ROUTES = ["/portal"];
 // Routes that should never require auth
 const AUTH_ROUTES = ["/login", "/signup", "/auth/callback"];
@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
 
   const isAppSubdomain = hostname.startsWith("app.");
   const isLocalhost = hostname.includes("localhost") || hostname.includes("127.0.0.1");
-  const isMySubdomain = hostname.startsWith("my.");
+  const isHubSubdomain = hostname.startsWith("hub.");
 
   // Helper: check if user is authenticated
   const getUser = async () => {
@@ -110,14 +110,14 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // my.airful.work: candidate portal
-  if (isMySubdomain) {
+  // hub.airful.work: candidate portal
+  if (isHubSubdomain) {
     if (pathname === "/") {
       return redirectWithCookies(new URL("/portal", request.url));
     }
     // Redirect recruiter dashboard routes to app.airful.work
     if (isDashboardRoute) {
-      const appDomain = hostname.replace("my.", "app.");
+      const appDomain = hostname.replace("hub.", "app.");
       return redirectWithCookies(new URL(pathname, `https://${appDomain}`));
     }
     // Auth protection for portal routes
