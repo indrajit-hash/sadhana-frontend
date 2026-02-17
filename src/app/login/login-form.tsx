@@ -29,7 +29,7 @@ export function LoginForm() {
     setError("");
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
@@ -40,7 +40,19 @@ export function LoginForm() {
       return;
     }
 
-    router.push(redirectTo);
+    // If user had an explicit redirect (not default), use it
+    const explicitRedirect = searchParams.get("redirect");
+    if (explicitRedirect) {
+      router.push(explicitRedirect);
+    } else {
+      // Check role to determine default destination
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .single();
+      router.push(profile?.role === "candidate" ? "/portal" : "/dashboard");
+    }
     router.refresh();
   };
 
