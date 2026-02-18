@@ -346,7 +346,7 @@ export function LoginForm() {
             <p className="text-xs text-muted-foreground">
               Don&apos;t have an account?{" "}
               <Link
-                href="/signup"
+                href={`/signup${redirectTo !== "/dashboard" ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`}
                 className="text-foreground hover:underline font-medium"
               >
                 Sign up
