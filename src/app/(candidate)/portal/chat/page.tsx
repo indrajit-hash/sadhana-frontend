@@ -1,15 +1,29 @@
-import { MessageSquare } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { ChatClient } from "./chat-client";
 
-export default function AIChatPage() {
+export const dynamic = "force-dynamic";
+
+export default async function AIChatPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login?redirect=/portal/chat");
+
+  const { data: candidate } = await supabase
+    .from("candidates")
+    .select("id, full_name, tech_stack, years_experience, city_of_residence")
+    .eq("user_id", user.id)
+    .single();
+
+  const firstName = candidate?.full_name?.split(" ")[0] || "there";
+
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <h1 className="text-xl font-semibold text-foreground mb-2">AI Career Agent</h1>
-      <p className="text-sm text-muted-foreground mb-6">Your personal career intelligence assistant.</p>
-      <div className="rounded-lg border border-dashed border-border p-12 text-center">
-        <MessageSquare className="h-8 w-8 mx-auto text-muted-foreground/40 mb-3" />
-        <p className="text-sm text-muted-foreground">Coming in Phase 5</p>
-        <p className="text-xs text-muted-foreground/60 mt-1">Conversational AI with career advice, market data, and service recommendations</p>
-      </div>
-    </div>
+    <ChatClient
+      firstName={firstName}
+      hasProfile={!!candidate}
+      techStack={candidate?.tech_stack || null}
+    />
   );
 }

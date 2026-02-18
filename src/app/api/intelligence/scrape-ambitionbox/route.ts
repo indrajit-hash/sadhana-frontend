@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import * as cheerio from "cheerio";
 
-export const maxDuration = 120;
+export const maxDuration = 60;
 
-const ROLES = [
+const ALL_ROLES = [
   { slug: "software-engineer", label: "Software Engineer" },
   { slug: "software-developer", label: "Software Developer" },
   { slug: "senior-software-engineer", label: "Senior Software Engineer" },
@@ -27,6 +27,8 @@ const ROLES = [
   { slug: "node-js-developer", label: "Node.js Developer" },
 ];
 
+const BATCH_SIZE = 7;
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -45,15 +47,27 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Batch support: ?batch=0 (default), ?batch=1, ?batch=2
+  const batchParam = parseInt(
+    request.nextUrl.searchParams.get("batch") || "0",
+    10
+  );
+  const totalBatches = Math.ceil(ALL_ROLES.length / BATCH_SIZE);
+  const batchIndex = Math.max(0, Math.min(batchParam, totalBatches - 1));
+  const roles = ALL_ROLES.slice(
+    batchIndex * BATCH_SIZE,
+    (batchIndex + 1) * BATCH_SIZE
+  );
+
   const supabase = createAdminClient();
   const now = new Date().toISOString();
   const expires = new Date(
     Date.now() + 8 * 24 * 60 * 60 * 1000
-  ).toISOString(); // 8 days (weekly scrape)
+  ).toISOString(); // 8 days
   const rows: Array<Record<string, unknown>> = [];
   const errors: string[] = [];
 
-  for (const role of ROLES) {
+  for (const role of roles) {
     try {
       const res = await fetch(
         `https://www.ambitionbox.com/salaries/${role.slug}-salary`,
@@ -182,12 +196,16 @@ export async function GET(request: NextRequest) {
     await sleep(2000); // Polite delay between requests
   }
 
-  // Insert rows
+  // Delete only the roles in this batch, then insert fresh data
   if (rows.length > 0) {
-    await supabase
-      .from("market_intelligence")
-      .delete()
-      .eq("source", "ambitionbox");
+    const batchSlugs = roles.map((r) => r.slug.split("-")[0]);
+    for (const slug of batchSlugs) {
+      await supabase
+        .from("market_intelligence")
+        .delete()
+        .eq("source", "ambitionbox")
+        .eq("role_category", slug);
+    }
 
     const { error } = await supabase.from("market_intelligence").insert(rows);
 
@@ -198,10 +216,12 @@ export async function GET(request: NextRequest) {
   }
 
   console.log(
-    `AmbitionBox scrape: ${rows.length} roles, ${errors.length} errors`
+    `AmbitionBox scrape batch ${batchIndex}/${totalBatches - 1}: ${rows.length} roles, ${errors.length} errors`
   );
   return NextResponse.json({
     success: true,
+    batch: batchIndex,
+    totalBatches,
     rows: rows.length,
     errors: errors.length > 0 ? errors : undefined,
   });

@@ -21,8 +21,16 @@
       "schedule": "0 8 * * *"
     },
     {
-      "path": "/api/intelligence/scrape-ambitionbox",
+      "path": "/api/intelligence/scrape-ambitionbox?batch=0",
       "schedule": "0 8 * * 0"
+    },
+    {
+      "path": "/api/intelligence/scrape-ambitionbox?batch=1",
+      "schedule": "2 8 * * 0"
+    },
+    {
+      "path": "/api/intelligence/scrape-ambitionbox?batch=2",
+      "schedule": "4 8 * * 0"
     }
   ]
 }
