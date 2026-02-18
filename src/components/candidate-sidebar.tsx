@@ -9,6 +9,7 @@ import {
   Briefcase,
   FileText,
   MessageSquare,
+  Wrench,
   LogOut,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/portal/jobs", label: "Job Matches", icon: Briefcase },
   { href: "/portal/applications", label: "Applications", icon: FileText },
   { href: "/portal/chat", label: "AI Career Agent", icon: MessageSquare },
+  { href: "/portal/tools", label: "Career Tools", icon: Wrench },
 ];
 
 export function CandidateSidebar() {
