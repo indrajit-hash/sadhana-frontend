@@ -26,10 +26,18 @@
     },
     {
       "path": "/api/intelligence/scrape-ambitionbox?batch=1",
-      "schedule": "2 8 * * 0"
+      "schedule": "1 8 * * 0"
     },
     {
       "path": "/api/intelligence/scrape-ambitionbox?batch=2",
+      "schedule": "2 8 * * 0"
+    },
+    {
+      "path": "/api/intelligence/scrape-ambitionbox?batch=3",
+      "schedule": "3 8 * * 0"
+    },
+    {
+      "path": "/api/intelligence/scrape-ambitionbox?batch=4",
       "schedule": "4 8 * * 0"
     }
   ]

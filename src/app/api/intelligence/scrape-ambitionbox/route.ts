@@ -27,7 +27,7 @@ const ALL_ROLES = [
   { slug: "node-js-developer", label: "Node.js Developer" },
 ];
 
-const BATCH_SIZE = 7;
+const BATCH_SIZE = 4;
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
               "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             Accept: "text/html,application/xhtml+xml",
           },
-          signal: AbortSignal.timeout(10000),
+          signal: AbortSignal.timeout(5000),
         }
       );
 
@@ -193,7 +193,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    await sleep(2000); // Polite delay between requests
+    await sleep(1500); // Polite delay between requests
   }
 
   // Delete only the roles in this batch, then insert fresh data
