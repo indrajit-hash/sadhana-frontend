@@ -2,11 +2,14 @@
 
 ## Project Overview
 
-Sadhana is a recruitment intelligence platform built for Airful's internal staffing team. Next.js 14 App Router + TypeScript + Supabase + shadcn/ui. Deployed on Vercel.
+Sadhana is a recruitment intelligence platform with two faces: a recruiter dashboard (app.airful.work) and a candidate career intelligence portal (hub.airful.work). Next.js 16 App Router + TypeScript + Supabase + shadcn/ui. Deployed on Vercel.
 
 - **Repo:** Airful/sadhana-frontend (private)
-- **Production:** https://airful.work (alias: https://app.airful.work)
+- **Recruiter app:** https://app.airful.work (internal dashboard)
+- **Candidate portal:** https://hub.airful.work (career intelligence, open signup)
+- **Public site:** https://airful.work (marketing, job listings, careers pages)
 - **Supabase project:** uswxeoeodqyplxtchghh (ap-south-1)
+- **Design doc:** `Sadhana/docs/plans/2026-02-17-candidate-portal-design.md` (outer repo)
 
 ## Commands
 
@@ -42,6 +45,14 @@ page.tsx (server: fetch candidate) → candidate-detail.tsx (client: tabs, profi
 
 Server components use `export const dynamic = "force-dynamic"` to disable caching.
 
+### Hostname Routing
+
+`src/proxy.ts` routes requests by hostname:
+- `app.airful.work` → `(app)/` route group (recruiter dashboard)
+- `hub.airful.work` → `(candidate)/` route group (career portal)
+- `airful.work` → `(public)/` route group (marketing site)
+- `localhost:3000` → all routes accessible, auth checks per route group
+
 ### Route Structure
 
 ```
@@ -50,16 +61,33 @@ src/app/
 ├── globals.css             # Dark warm stone theme (oklch palette)
 ├── page.tsx                # Redirects to /candidates
 ├── api/
-│   ├── jobs/scrape/        # GET: Cron-triggered scraper for 4 job sources (CRON_SECRET auth)
-│   ├── match/score/        # POST: AI candidate-JR match scoring
-│   ├── outreach/send/      # POST: Send email via Resend, log to candidate_communications
-│   ├── resume/extract/     # POST: PDF/DOCX text extraction (pdfjs-dist)
+│   ├── chat/career/        # POST: Streaming AI career chat (SSE, auth via cookies)
+│   ├── intelligence/
+│   │   ├── aggregate/      # GET: Cron — aggregate internal data (tags, salaries, gaps)
+│   │   ├── dismiss/        # POST: Dismiss a candidate insight card
+│   │   ├── generate/       # POST: LLM personalized insight cards (24h cache)
+│   │   ├── scrape-adzuna/  # GET: Cron — Adzuna salary/hiring data (IN/US/GB)
+│   │   ├── scrape-ambitionbox/ # GET: Cron — India salary scraper (5 batches, weekly)
+│   │   └── scrape-tech-trends/ # GET: Cron — npm downloads + GitHub repos
+│   ├── jobs/scrape/        # GET: Cron — 4 external job sources
+│   ├── match/
+│   │   ├── score/          # POST: Manual AI candidate-JR scoring
+│   │   └── auto-score/     # GET: Cron — auto-score unscored candidate-JR pairs (every 5 min)
+│   ├── outreach/send/      # POST: Send email via Resend
+│   ├── resume/extract/     # POST: PDF/DOCX text extraction
 │   ├── resume/parse/       # POST: Resume → structured data via LLM
 │   └── search/parse/       # POST: NL query → ParsedSearch JSON
 ├── (public)/
 │   └── jobs/
-│       ├── page.tsx + jobs-client.tsx           # Aggregated external jobs listing
+│       ├── page.tsx + jobs-client.tsx           # External jobs listing
 │       └── [id]/page.tsx + job-detail.tsx       # External job detail (SEO)
+├── (candidate)/
+│   └── portal/
+│       ├── page.tsx + dashboard-client.tsx      # Career dashboard + intelligence feed
+│       ├── profile/page.tsx                     # Self-edit profile + resume upload
+│       ├── jobs/page.tsx + jobs-client.tsx       # Job matches (Airful + external, AI scores)
+│       ├── applications/page.tsx + applications-client.tsx  # Application tracker + messages
+│       └── chat/page.tsx + chat-client.tsx       # AI Career Agent (streaming chat)
 └── (app)/
     ├── layout.tsx           # App shell (sidebar + command palette)
     ├── dashboard/
@@ -88,11 +116,13 @@ src/app/
 src/lib/
 ├── supabase/
 │   ├── client.ts      # Browser Supabase client (createClient)
-│   └── server.ts      # Server Supabase client (createClient with cookies)
+│   ├── server.ts      # Server Supabase client (createClient with cookies)
+│   └── admin.ts       # Service-role admin client (createAdminClient) — for cron jobs, bypasses RLS
 ├── auth-context.tsx   # AuthUser type + useAuth() hook (id, email, displayName, role, organizationId)
 ├── types.ts           # Candidate, JR, Tech, Comment, AppNotification, CnxRecruiter interfaces
 ├── search-types.ts    # ParsedSearch interface + JSON schema for NL search
 ├── ai-match-types.ts  # AIMatchResult, MatchWeights, scoreColor() for AI matching
+├── match-scoring.ts   # Shared scoreCandidate() — used by manual scoring + auto-score cron
 ├── llm-utils.ts       # Shared LLM utilities (extractJson — handles think tags, fences, raw JSON)
 ├── activity-log.ts    # logActivity() helper for activity_log table
 ├── outreach-types.ts      # Email template + communication types
@@ -100,11 +130,13 @@ src/lib/
 └── utils.ts               # cn() — clsx + tailwind-merge
 
 src/components/
-├── app-sidebar.tsx       # Main sidebar with nav, user menu, NotificationBell, ThemeToggle, saved list sub-nav
+├── app-sidebar.tsx       # Recruiter sidebar with nav, user menu, NotificationBell, ThemeToggle
+├── candidate-sidebar.tsx # Candidate portal sidebar (Home, Profile, Jobs, Applications, Chat)
+├── insight-card.tsx      # InsightCard component + Insight interface (career intelligence cards)
 ├── command-palette.tsx   # ⌘K command palette
 ├── activity-timeline.tsx # Polymorphic activity log display
-├── comments-section.tsx  # Flat comment thread with @mentions (add/delete, Cmd+Enter, mention autocomplete)
-├── mention-autocomplete.tsx # @mention autocomplete dropdown + parseMentions() + CommentBody renderer
+├── comments-section.tsx  # Flat comment thread with @mentions
+├── mention-autocomplete.tsx # @mention autocomplete dropdown
 ├── notification-bell.tsx # Bell icon + popover with notification list (30s polling)
 ├── inline-edit.tsx       # Click-to-edit fields (text, number, searchable combobox select, date, textarea)
 ├── outreach-modal.tsx    # Send email dialog with template selection + variable substitution
@@ -225,14 +257,20 @@ src/components/
 | saved_candidate_lists | growing | Per-user saved filter snapshots (name, filters JSONB, created_by) |
 | cnx_recruiters | ~10 | Concentrix recruiter contacts (name, email, phone, status) |
 | external_jobs | ~350 | Scraped job listings from 4 sources. Public-read RLS, service-role write. UNIQUE(source, source_id). Vercel Cron every 6h |
+| market_intelligence | growing | Raw scraped market data (salary, demand, trends). Service-role write. Categories: salary_benchmark, hiring_velocity, tech_demand, tech_trend, remote_index, skill_gap, market_pulse |
+| candidate_insights | growing | LLM-personalized career insight cards per candidate. Types: demand_trend, skill_gap, salary_benchmark, hiring_velocity, remote_opportunity, profile_tip, tech_trend, market_comparison. 24h cache, dismissible |
+| candidate_applications | growing | Job applications submitted through Airful portal |
+| candidate_communications | growing | Email outreach tracking + candidate inbox messages |
 
 ### Important Fields
 
+- `candidates.user_id` — FK to `auth.users.id`, links candidate record to portal login. Auto-populated by `link_candidate_on_signup()` trigger
 - `candidates.resume_url` — Supabase Storage public URL (migrated from Coda filenames)
 - `candidates.resume_text` — Extracted text from PDF/DOCX, used in search
 - `candidates.general_status` — Maps to 7 pipeline stages via `PIPELINE_STAGES` in types.ts
 - `candidates.tech_stack` — Comma-separated skills string (searchable via ILIKE)
 - `candidates.sourcer_id` — FK to `team_members.id` (NOT `profiles.id`)
+- `candidates.suitable_for_jr` — JR number string, triggers auto-scoring cron
 - `candidates.suitable_for_client` — Free-text client name (filtered via ILIKE against `clients.name`)
 
 ### Supabase Storage
@@ -244,13 +282,40 @@ src/components/
 
 Single-LLM-call candidate-JR matching. Scores candidates on 4 dimensions (tech, experience, location, skills) with configurable weights per JR.
 
-- **API:** `POST /api/match/score` — takes `{ candidateId, jobRequisitionId, organizationId }`, returns `AIMatchResult`
-- **LLM:** Same OpenRouter model as resume parsing (`google/gemma-3-27b-it`), temperature 0, max_tokens 800, 30s timeout
+- **Shared logic:** `scoreCandidate()` in `src/lib/match-scoring.ts` — accepts any SupabaseClient (auth or admin)
+- **Manual API:** `POST /api/match/score` — takes `{ candidateId, jobRequisitionId, organizationId }`, returns `AIMatchResult`
+- **Auto-score cron:** `GET /api/match/auto-score` — runs every 5 min, finds candidates with `suitable_for_jr` set but no `ai_match_results` entry, scores up to 50 per run with 1s delay between LLM calls
+- **LLM:** OpenRouter (`google/gemma-3-27b-it`), temperature 0, max_tokens 800, 30s timeout
 - **Scoring:** Weighted average of 4 sub-scores using JR's `match_weights` JSONB column
 - **Storage:** Upserts into `ai_match_results` on UNIQUE(candidate_id, job_requisition_id)
-- **UI:** "AI Match" tab on candidate detail (score against a JR), "AI Rankings" tab on JR detail (batch score + ranked table + weights editor)
+- **Recruiter UI:** "AI Match" tab on candidate detail, "AI Rankings" tab on JR detail (batch score + ranked table + weights editor)
+- **Candidate UI:** Job Matches page shows AI scores with expandable strengths/gaps
 - **Activity:** Logs `ai_matched` events to `activity_log`
-- **Shared util:** `extractJson()` in `src/lib/llm-utils.ts` — used by both resume parsing and matching
+
+## Intelligence Engine
+
+Cron-powered data pipeline that collects market data, then generates personalized career insight cards per candidate.
+
+### Data Flow
+```
+Cron scrapers → market_intelligence table → candidate login → /api/intelligence/generate → LLM → candidate_insights → InsightCard UI
+```
+
+### Cron Jobs (vercel.json)
+| Path | Schedule | Description |
+|---|---|---|
+| `/api/intelligence/aggregate` | Daily 6:30 AM UTC | Aggregate internal data (tag frequency, remote %, salary by tag, skill gaps) |
+| `/api/intelligence/scrape-adzuna` | Daily 7 AM UTC | Adzuna API: salary histograms + top companies + hiring history (IN/US/GB). **Needs ADZUNA_APP_ID + ADZUNA_APP_KEY** |
+| `/api/intelligence/scrape-tech-trends` | Daily 8 AM UTC | npm download counts (20 packages) + GitHub new repos (12 languages) |
+| `/api/intelligence/scrape-ambitionbox?batch=N` | Weekly Sun 8 AM UTC (5 batches) | India salary data from AmbitionBox. **Blocked by Vercel IP — needs proxy** |
+| `/api/match/auto-score` | Every 5 min | Score unscored candidate-JR pairs |
+| `/api/jobs/scrape` | Daily 6 AM UTC | External job scraper (4 sources) |
+
+### AI Career Agent Chat
+- **API:** `POST /api/chat/career` — streaming SSE, authenticated via cookies
+- **Context injection:** Candidate profile + market intelligence (20 most recent rows) + top 5 job matches with strengths/gaps
+- **LLM:** OpenRouter (Gemma 3 27B), temperature 0.7, max_tokens 1000, streams via SSE
+- **UI:** `portal/chat/chat-client.tsx` — message bubbles, markdown rendering (react-markdown), suggested prompts, auto-resize textarea
 
 ### RLS Pattern
 
@@ -283,9 +348,10 @@ The candidates search bar supports natural language queries via OpenRouter (Gemm
 # Supabase (synced via Vercel integration)
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY    # For admin client (cron jobs, bypasses RLS)
 
 # LLM — server-side only (NOT prefixed with NEXT_PUBLIC_)
-# Used for: NL search, resume parsing, AI matching
+# Used for: NL search, resume parsing, AI matching, insight generation, career chat
 LLM_BASE_URL        # https://openrouter.ai/api/v1
 LLM_API_KEY          # OpenRouter API key
 LLM_MODEL            # google/gemma-3-27b-it
@@ -296,18 +362,30 @@ RESEND_API_KEY       # Resend API key (re_...)
 RESEND_FROM_EMAIL    # Verified sender email (hello@airful.work)
 
 # Vercel Cron — server-side only
-# Used for: Job scraper authentication
+# Used for: All cron endpoint authentication
 CRON_SECRET          # Random 32+ char string for cron endpoint auth
+
+# Adzuna API (optional — salary benchmarks)
+# Sign up at developer.adzuna.com (free tier, 500 req/day)
+ADZUNA_APP_ID        # Adzuna application ID
+ADZUNA_APP_KEY       # Adzuna application key
 ```
 
 ## Common Tasks
 
-### Adding a new page
+### Adding a recruiter page
 
 1. Create `src/app/(app)/<route>/page.tsx` (server component, fetch data)
 2. Create `src/app/(app)/<route>/<route>-client.tsx` (client component with `"use client"`)
 3. Add to sidebar in `src/components/app-sidebar.tsx`
 4. Add to command palette in `src/components/command-palette.tsx`
+
+### Adding a candidate portal page
+
+1. Create `src/app/(candidate)/portal/<route>/page.tsx` (server component, fetch data via `user_id`)
+2. Create `src/app/(candidate)/portal/<route>/<route>-client.tsx` (client component)
+3. Add to `NAV_ITEMS` in `src/components/candidate-sidebar.tsx`
+4. RLS: candidates access own records via `user_id = auth.uid()` or `candidate_id IN (SELECT id FROM candidates WHERE user_id = auth.uid())`
 
 ### Adding a new database column
 
@@ -344,20 +422,27 @@ CRON_SECRET          # Random 32+ char string for cron endpoint auth
 
 **Note:** Local changes must be deployed to see them on app.airful.work. Test against production to verify the current state, and re-test after deployment to confirm fixes.
 
-### Test User for Playwright
+### Test Users for Playwright
 
-A dedicated test user exists for automated testing on localhost:
-
+**Recruiter (admin role):**
 ```
 Email: claude@airful.io
 Password: claudetest2024
 ```
+Login → redirects to `/dashboard`. Full access to recruiter features.
 
-**Usage with Playwright:**
-1. Navigate to `http://localhost:3000/login`
-2. Fill email field with `claude@airful.io`
-3. Fill password field with `claudetest2024`
-4. Click "Sign in" button
-5. Wait for redirect to `/dashboard`
+**Candidate (candidate role):**
+```
+Email: testcandidate@gmail.com
+Password: TestCandidate2024
+```
+Login → redirects to `/portal`. Has profile data, tech stack, and market intelligence for testing.
 
-This user has admin role and full access to test all features.
+**Usage with playwright-cli:**
+```bash
+playwright-cli open https://hub.airful.work/login
+playwright-cli snapshot   # Find input refs
+playwright-cli fill e11 "testcandidate@gmail.com"
+playwright-cli fill e14 "TestCandidate2024"
+playwright-cli click e17  # Sign in button
+```
