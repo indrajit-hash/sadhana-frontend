@@ -13,6 +13,7 @@ interface ChatClientProps {
   firstName: string;
   hasProfile: boolean;
   techStack: string | null;
+  initialMessages: { role: "user" | "assistant"; content: string }[];
 }
 
 const SUGGESTED_PROMPTS = [
@@ -24,8 +25,8 @@ const SUGGESTED_PROMPTS = [
   "What remote opportunities match my background?",
 ];
 
-export function ChatClient({ firstName, hasProfile, techStack }: ChatClientProps) {
-  const [messages, setMessages] = useState<Message[]>([]);
+export function ChatClient({ firstName, hasProfile, techStack, initialMessages }: ChatClientProps) {
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);

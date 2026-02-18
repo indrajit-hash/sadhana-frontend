@@ -19,11 +19,25 @@ export default async function AIChatPage() {
 
   const firstName = candidate?.full_name?.split(" ")[0] || "there";
 
+  // Fetch recent chat history
+  let chatHistory: { role: "user" | "assistant"; content: string }[] = [];
+  if (candidate) {
+    const { data: msgs } = await supabase
+      .from("chat_messages")
+      .select("role, content")
+      .eq("candidate_id", candidate.id)
+      .order("created_at", { ascending: true })
+      .limit(50);
+
+    chatHistory = (msgs || []) as typeof chatHistory;
+  }
+
   return (
     <ChatClient
       firstName={firstName}
       hasProfile={!!candidate}
       techStack={candidate?.tech_stack || null}
+      initialMessages={chatHistory}
     />
   );
 }
