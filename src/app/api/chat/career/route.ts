@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import OpenAI from "openai";
 
 export const maxDuration = 60;
@@ -66,6 +67,47 @@ export async function POST(request: NextRequest) {
     )
     .eq("user_id", user.id)
     .single();
+
+  // Rate limit check
+  if (candidate) {
+    const { count: orderCount } = await supabase
+      .from("service_orders")
+      .select("id", { count: "exact", head: true })
+      .eq("candidate_id", candidate.id)
+      .eq("status", "delivered");
+
+    const dailyLimit = (orderCount ?? 0) > 0 ? 50 : 5;
+
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { count: msgCount } = await supabase
+      .from("chat_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("candidate_id", candidate.id)
+      .eq("role", "user")
+      .gte("created_at", oneDayAgo);
+
+    if ((msgCount ?? 0) >= dailyLimit) {
+      return new Response(
+        JSON.stringify({
+          error:
+            dailyLimit === 5
+              ? "You've reached your daily limit of 5 messages. Purchase any Career Tool to unlock 50 messages per day."
+              : "You've reached your daily limit of 50 messages. Limit resets in 24 hours.",
+        }),
+        { status: 429, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    // Persist the user's message
+    const lastUserMsg = messages[messages.length - 1];
+    if (lastUserMsg?.role === "user") {
+      await supabase.from("chat_messages").insert({
+        candidate_id: candidate.id,
+        role: "user",
+        content: lastUserMsg.content,
+      });
+    }
+  }
 
   // Fetch recent market intelligence
   const { data: marketData } = await supabase
@@ -158,12 +200,14 @@ Work History: ${truncate(candidate.previous_work_exp, 1000)}`
 
   // Return SSE stream
   const encoder = new TextEncoder();
+  let fullResponse = "";
   const readable = new ReadableStream({
     async start(controller) {
       try {
         for await (const chunk of stream) {
           const content = chunk.choices[0]?.delta?.content;
           if (content) {
+            fullResponse += content;
             controller.enqueue(
               encoder.encode(`data: ${JSON.stringify({ content })}\n\n`)
             );
@@ -171,6 +215,16 @@ Work History: ${truncate(candidate.previous_work_exp, 1000)}`
         }
         controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         controller.close();
+
+        // Persist assistant message
+        if (fullResponse && candidate) {
+          const adminSb = createAdminClient();
+          await adminSb.from("chat_messages").insert({
+            candidate_id: candidate.id,
+            role: "assistant",
+            content: fullResponse,
+          });
+        }
       } catch (err) {
         console.error("Stream error:", err);
         controller.enqueue(
