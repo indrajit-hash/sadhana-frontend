@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { decodeHtmlEntities } from "@/lib/utils";
 import { JRPublicDetail } from "./jr-public-detail";
 import { JsonLd, jrJobPostingJsonLd, breadcrumbJsonLd } from "@/lib/jsonld";
 
@@ -28,11 +29,11 @@ export async function generateMetadata({
     return { title: "Position Not Found | Airful" };
   }
 
-  const parts = [jr.position_name_text || "Open Position"];
+  const parts = [decodeHtmlEntities(jr.position_name_text || "Open Position")];
   if (jr.engagement_type) parts.push(jr.engagement_type);
   if (jr.preferred_cities) parts.push(jr.preferred_cities);
 
-  const title = jr.position_name_text || "Open Position";
+  const title = decodeHtmlEntities(jr.position_name_text || "Open Position");
   const description = `Apply for ${parts.join(" - ")} at Airful.`;
   return {
     title: `${title} | Careers | Airful`,

@@ -6,6 +6,7 @@ import { Search, Briefcase, MapPin, Clock, Users } from "lucide-react";
 import { PubContainer } from "@/components/public/ui/pub-container";
 import { PubBadge } from "@/components/public/ui/pub-badge";
 import type { PublicJR } from "@/lib/public-types";
+import { decodeHtmlEntities } from "@/lib/utils";
 
 function timeAgo(dateString: string | null): string {
   if (!dateString) return "";
@@ -139,7 +140,7 @@ export function CareersClient({ jobs }: { jobs: PublicJR[] }) {
                     className="text-lg font-semibold transition-colors"
                     style={{ color: "var(--pub-fg)" }}
                   >
-                    {job.position_name_text || "Open Position"}
+                    {decodeHtmlEntities(job.position_name_text || "Open Position")}
                   </h2>
 
                   {/* Badges row */}

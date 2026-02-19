@@ -16,6 +16,7 @@ import { PubBadge } from "@/components/public/ui/pub-badge";
 import { PubLinkButton } from "@/components/public/ui/pub-button";
 
 import type { PublicJR } from "@/lib/public-types";
+import { decodeHtmlEntities } from "@/lib/utils";
 
 // Word PUA bullet (U+F0B7), standard bullet (•), black circle (●)
 const BULLET_CHARS = /^[\uF0B7\u2022\u25CF]\s*/;
@@ -27,7 +28,7 @@ type JdBlock =
   | { type: "paragraph"; text: string };
 
 function parseJdText(raw: string): JdBlock[] {
-  const cleaned = raw.replace(NBSP, " ");
+  const cleaned = decodeHtmlEntities(raw).replace(NBSP, " ");
   const lines = cleaned.split("\n");
   const blocks: JdBlock[] = [];
   let bulletBuffer: string[] = [];
@@ -164,7 +165,7 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
         {/* Hero area */}
         <div className="mb-12">
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight" style={{ color: "var(--pub-fg)" }}>
-            {jr.position_name_text || "Open Position"}
+            {decodeHtmlEntities(jr.position_name_text || "Open Position")}
           </h1>
           <div className="flex flex-wrap items-center gap-2 mt-5">
             {jr.engagement_type && (
