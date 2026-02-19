@@ -17,6 +17,116 @@ import { PubLinkButton } from "@/components/public/ui/pub-button";
 
 import type { PublicJR } from "@/lib/public-types";
 
+// Word PUA bullet (U+F0B7), standard bullet (•), black circle (●)
+const BULLET_CHARS = /^[\uF0B7\u2022\u25CF]\s*/;
+const NBSP = /\u00A0/g;
+
+type JdBlock =
+  | { type: "heading"; text: string }
+  | { type: "bullets"; items: string[] }
+  | { type: "paragraph"; text: string };
+
+function parseJdText(raw: string): JdBlock[] {
+  const cleaned = raw.replace(NBSP, " ");
+  const lines = cleaned.split("\n");
+  const blocks: JdBlock[] = [];
+  let bulletBuffer: string[] = [];
+
+  const flushBullets = () => {
+    if (bulletBuffer.length > 0) {
+      blocks.push({ type: "bullets", items: [...bulletBuffer] });
+      bulletBuffer = [];
+    }
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trimEnd();
+    if (!line.trim()) {
+      flushBullets();
+      continue;
+    }
+
+    // Detect bullet lines
+    if (BULLET_CHARS.test(line.trim())) {
+      const text = line.trim().replace(BULLET_CHARS, "").trim();
+      if (text) bulletBuffer.push(text);
+      continue;
+    }
+
+    // Detect section headers: short lines ending with ":"
+    // e.g. "Role and Key Responsibility:" or "Key Skills and knowledge:"
+    const trimmed = line.trim();
+    if (
+      trimmed.endsWith(":") &&
+      trimmed.length < 80 &&
+      !trimmed.includes(".")
+    ) {
+      flushBullets();
+      blocks.push({ type: "heading", text: trimmed });
+      continue;
+    }
+
+    // If previous line was a bullet and this line starts with lowercase
+    // or doesn't look like a new sentence, it's a continuation
+    if (
+      bulletBuffer.length > 0 &&
+      /^[a-z]/.test(trimmed)
+    ) {
+      bulletBuffer[bulletBuffer.length - 1] += " " + trimmed;
+      continue;
+    }
+
+    // Regular paragraph line
+    flushBullets();
+    // Merge with previous paragraph if it exists and this looks like a continuation
+    const prev = blocks[blocks.length - 1];
+    if (
+      prev?.type === "paragraph" &&
+      /^[a-z]/.test(trimmed)
+    ) {
+      prev.text += " " + trimmed;
+    } else {
+      blocks.push({ type: "paragraph", text: trimmed });
+    }
+  }
+
+  flushBullets();
+  return blocks;
+}
+
+function FormattedJd({ text }: { text: string }) {
+  const blocks = parseJdText(text);
+
+  return (
+    <div className="space-y-4 text-sm leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
+      {blocks.map((block, i) => {
+        switch (block.type) {
+          case "heading":
+            return (
+              <h3
+                key={i}
+                className="text-sm font-semibold pt-2"
+                style={{ color: "var(--pub-fg)" }}
+              >
+                {block.text}
+              </h3>
+            );
+          case "bullets":
+            return (
+              <ul key={i} className="space-y-1.5 pl-5 list-disc marker:text-[var(--pub-fg-subtle)]">
+                {block.items.map((item, j) => (
+                  <li key={j}>{item}</li>
+                ))}
+              </ul>
+            );
+          case "paragraph":
+            return <p key={i}>{block.text}</p>;
+        }
+      })}
+    </div>
+  );
+}
+
 export function JRPublicDetail({ jr }: { jr: PublicJR }) {
   const [copied, setCopied] = useState(false);
 
@@ -163,9 +273,7 @@ export function JRPublicDetail({ jr }: { jr: PublicJR }) {
                   Job Description
                 </h2>
                 <div className="lux-surface rounded-2xl p-6">
-                  <p className="text-sm whitespace-pre-wrap leading-relaxed" style={{ color: "var(--pub-fg-muted)" }}>
-                    {jr.jd_details}
-                  </p>
+                  <FormattedJd text={jr.jd_details} />
                 </div>
               </div>
             )}
