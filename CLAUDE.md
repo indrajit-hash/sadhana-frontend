@@ -74,7 +74,8 @@ src/app/
 │   │   ├── score/          # POST: Manual AI candidate-JR scoring
 │   │   └── auto-score/     # GET: Cron — auto-score unscored candidate-JR pairs (every 5 min)
 │   ├── outreach/send/      # POST: Send email via Resend
-│   ├── resume/extract/     # POST: PDF/DOCX text extraction
+│   ├── cron/resume-process/ # GET: Cron — background resume extraction + LLM parse (every 10 min)
+│   ├── resume/extract/     # POST: PDF/DOCX text extraction (uses shared lib)
 │   ├── resume/parse/       # POST: Resume → structured data via LLM
 │   └── search/parse/       # POST: NL query → ParsedSearch JSON
 ├── (public)/
@@ -124,6 +125,7 @@ src/lib/
 ├── ai-match-types.ts  # AIMatchResult, MatchWeights, scoreColor() for AI matching
 ├── match-scoring.ts   # Shared scoreCandidate() — used by manual scoring + auto-score cron
 ├── llm-utils.ts       # Shared LLM utilities (extractJson — handles think tags, fences, raw JSON)
+├── resume-extract.ts  # Shared resume text extraction (PDF via pdfjs-dist, DOCX via mammoth)
 ├── activity-log.ts    # logActivity() helper for activity_log table
 ├── outreach-types.ts      # Email template + communication types
 ├── external-job-types.ts  # ExternalJob interface, list columns, source labels
@@ -261,12 +263,13 @@ src/components/
 | candidate_insights | growing | LLM-personalized career insight cards per candidate. Types: demand_trend, skill_gap, salary_benchmark, hiring_velocity, remote_opportunity, profile_tip, tech_trend, market_comparison. 24h cache, dismissible |
 | candidate_applications | growing | Job applications submitted through Airful portal |
 | candidate_communications | growing | Email outreach tracking + candidate inbox messages |
+| **`stripe` schema** | — | Auto-synced via Supabase Stripe Sync Engine (customers, subscriptions, invoices, payments). Read-only mirror of Stripe data. Separate from app tables in `public` schema |
 
 ### Important Fields
 
 - `candidates.user_id` — FK to `auth.users.id`, links candidate record to portal login. Auto-populated by `link_candidate_on_signup()` trigger
-- `candidates.resume_url` — Supabase Storage public URL (migrated from Coda filenames)
-- `candidates.resume_text` — Extracted text from PDF/DOCX, used in search
+- `candidates.resume_url` — Supabase Storage public URL. Upload sets `resume_text=NULL` to trigger background cron processing
+- `candidates.resume_text` — Extracted text from PDF/DOCX, used in search. Convention: `NULL` = pending extraction (cron picks up), `''` = extraction failed (won't retry), non-empty = success
 - `candidates.general_status` — Maps to 7 pipeline stages via `PIPELINE_STAGES` in types.ts
 - `candidates.tech_stack` — Comma-separated skills string (searchable via ILIKE)
 - `candidates.sourcer_id` — FK to `team_members.id` (NOT `profiles.id`)
@@ -309,6 +312,7 @@ Cron scrapers → market_intelligence table → candidate login → /api/intelli
 | `/api/intelligence/scrape-tech-trends` | Daily 8 AM UTC | npm download counts (20 packages) + GitHub new repos (12 languages) |
 | `/api/intelligence/scrape-ambitionbox?batch=N` | Weekly Sun 8 AM UTC (5 batches) | India salary data from AmbitionBox. **Blocked by Vercel IP — needs proxy** |
 | `/api/match/auto-score` | Every 5 min | Score unscored candidate-JR pairs |
+| `/api/cron/resume-process` | Every 10 min | Background resume text extraction + LLM parse, 5 per run |
 | `/api/jobs/scrape` | Daily 6 AM UTC | External job scraper (4 sources) |
 
 ### AI Career Agent Chat
@@ -369,6 +373,12 @@ CRON_SECRET          # Random 32+ char string for cron endpoint auth
 # Sign up at developer.adzuna.com (free tier, 500 req/day)
 ADZUNA_APP_ID        # Adzuna application ID
 ADZUNA_APP_KEY       # Adzuna application key
+
+# Stripe — server-side + client-side
+# Used for: Career Tools checkout + payment processing
+STRIPE_SECRET_KEY                    # sk_live_... or sk_test_...
+STRIPE_WEBHOOK_SECRET                # whsec_... (from Stripe webhook endpoint)
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY   # pk_live_... or pk_test_...
 ```
 
 ## Common Tasks

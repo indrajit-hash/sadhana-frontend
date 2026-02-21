@@ -6,11 +6,10 @@ import {
   Upload,
   FileText,
   X,
-  Sparkles,
+  Check,
   Save,
   ExternalLink,
 } from "lucide-react";
-import type { ParsedResume } from "@/lib/resume-parse-types";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -80,11 +79,9 @@ export default function ProfilePage() {
 
   // Resume upload state
   const [resumeFile, setResumeFile] = useState<File | null>(null);
-  const [resumeText, setResumeText] = useState("");
-  const [extractionStatus, setExtractionStatus] = useState<
-    "idle" | "extracting" | "parsing" | "done" | "error"
+  const [uploadStatus, setUploadStatus] = useState<
+    "idle" | "uploading" | "done"
   >("idle");
-  const [extractionError, setExtractionError] = useState("");
 
   const set = useCallback(
     (field: keyof ProfileForm, value: string | boolean) =>
@@ -247,93 +244,11 @@ export default function ProfilePage() {
     }
 
     setResumeFile(file);
-    setExtractionStatus("extracting");
-    setExtractionError("");
-    setResumeText("");
-
-    // Step 1: Extract text from resume
-    const extractFormData = new FormData();
-    extractFormData.append("file", file);
-
-    try {
-      const extractRes = await fetch("/api/resume/extract", {
-        method: "POST",
-        body: extractFormData,
-      });
-
-      if (!extractRes.ok) {
-        const errorData = await extractRes.json().catch(() => ({}));
-        throw new Error(
-          errorData.error || "Failed to extract text from resume"
-        );
-      }
-
-      const { text } = await extractRes.json();
-      if (!text) {
-        setExtractionStatus("done");
-        toast.info(
-          "Could not extract text from resume. You can still upload it."
-        );
-        await uploadResumeFile(file, "");
-        return;
-      }
-
-      setResumeText(text);
-      setExtractionStatus("parsing");
-
-      // Step 2: Parse structured fields from text
-      try {
-        const parseRes = await fetch("/api/resume/parse", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
-        });
-
-        if (parseRes.ok) {
-          const parsed: ParsedResume = await parseRes.json();
-
-          // Auto-fill ONLY empty form fields with parsed data
-          setForm((prev) => ({
-            ...prev,
-            full_name: prev.full_name || parsed.full_name || "",
-            phone: prev.phone || parsed.phone || "",
-            dob: prev.dob || parsed.dob || "",
-            city_of_residence:
-              prev.city_of_residence || parsed.city_of_residence || "",
-            country_of_residence:
-              prev.country_of_residence || parsed.country_of_residence || "",
-            years_experience:
-              prev.years_experience ||
-              (parsed.years_experience?.toString() ?? ""),
-            highest_qualification:
-              prev.highest_qualification ||
-              parsed.highest_qualification ||
-              "",
-            tech_stack: prev.tech_stack || parsed.tech_stack || "",
-            languages_known:
-              prev.languages_known || parsed.languages_known || "",
-            linkedin_url: prev.linkedin_url || parsed.linkedin_url || "",
-            github_id: prev.github_id || parsed.github_id || "",
-          }));
-
-          toast.success("Resume analyzed! Fields auto-filled where empty.");
-        }
-      } catch {
-        // Parsing failed silently — user can still fill manually
-      }
-
-      setExtractionStatus("done");
-
-      // Step 3: Upload file to storage
-      await uploadResumeFile(file, text);
-    } catch (err: unknown) {
-      console.error("Resume extraction error:", err);
-      setExtractionStatus("error");
-      setExtractionError("Could not extract text from resume");
-    }
+    setUploadStatus("uploading");
+    await uploadResumeFile(file);
   };
 
-  const uploadResumeFile = async (file: File, text: string) => {
+  const uploadResumeFile = async (file: File) => {
     // Need a candidateId to upload — if none exists yet, save the profile first
     let currentCandidateId = candidateId;
 
@@ -355,6 +270,7 @@ export default function ProfilePage() {
         toast.error(
           `Could not create profile for resume upload: ${error.message}`
         );
+        setUploadStatus("idle");
         return;
       }
 
@@ -381,31 +297,24 @@ export default function ProfilePage() {
       // Update form state
       setForm((prev) => ({ ...prev, resume_url: publicUrl }));
 
-      // Update DB with resume_url and resume_text
-      const updatePayload: Record<string, string | null> = {
-        resume_url: publicUrl,
-      };
-      if (text) {
-        updatePayload.resume_text = text;
-      }
-
+      // Save resume_url and set resume_text=null so the background cron picks it up
       await supabase
         .from("candidates")
-        .update(updatePayload)
+        .update({ resume_url: publicUrl, resume_text: null })
         .eq("id", currentCandidateId);
 
-      toast.success("Resume uploaded successfully");
+      setUploadStatus("done");
+      toast.success("Resume uploaded! It will be processed shortly.");
     } catch (err: unknown) {
       console.error("Resume upload error:", err);
+      setUploadStatus("idle");
       toast.error("Resume upload failed. You can try again.");
     }
   };
 
   const clearResume = () => {
     setResumeFile(null);
-    setResumeText("");
-    setExtractionStatus("idle");
-    setExtractionError("");
+    setUploadStatus("idle");
   };
 
   // Loading state
@@ -464,7 +373,7 @@ export default function ProfilePage() {
                 Upload a PDF or DOCX resume
               </p>
               <p className="text-xs text-muted-foreground/70 mb-3">
-                AI will parse and auto-fill empty fields
+                We&apos;ll automatically extract and process your resume
               </p>
               <label>
                 <input
@@ -488,24 +397,16 @@ export default function ProfilePage() {
                 <span className="text-xs text-muted-foreground shrink-0">
                   ({(resumeFile.size / 1024).toFixed(0)} KB)
                 </span>
-                {extractionStatus === "extracting" && (
+                {uploadStatus === "uploading" && (
                   <span className="text-xs text-blue-400 shrink-0 flex items-center gap-1">
                     <Loader2 className="h-3 w-3 animate-spin" />
-                    Extracting...
+                    Uploading...
                   </span>
                 )}
-                {extractionStatus === "parsing" && (
-                  <span className="text-xs text-purple-400 shrink-0 flex items-center gap-1">
-                    <Sparkles className="h-3 w-3 animate-pulse" />
-                    AI Parsing...
-                  </span>
-                )}
-                {extractionStatus === "done" && (
-                  <span className="text-xs text-green-400 shrink-0">Done</span>
-                )}
-                {extractionStatus === "error" && (
-                  <span className="text-xs text-red-400 shrink-0">
-                    {extractionError || "Extraction failed"}
+                {uploadStatus === "done" && (
+                  <span className="text-xs text-green-400 shrink-0 flex items-center gap-1">
+                    <Check className="h-3 w-3" />
+                    Uploaded
                   </span>
                 )}
                 <Button
@@ -514,22 +415,11 @@ export default function ProfilePage() {
                   size="sm"
                   className="ml-auto h-6 w-6 p-0 shrink-0"
                   onClick={clearResume}
-                  disabled={
-                    extractionStatus === "extracting" ||
-                    extractionStatus === "parsing"
-                  }
+                  disabled={uploadStatus === "uploading"}
                 >
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
-              {resumeText && (
-                <div className="rounded-md bg-secondary/30 p-3 max-h-40 overflow-auto">
-                  <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">
-                    {resumeText.slice(0, 1500)}
-                    {resumeText.length > 1500 && "..."}
-                  </p>
-                </div>
-              )}
             </div>
           )}
         </div>
