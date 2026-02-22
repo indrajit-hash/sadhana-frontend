@@ -52,6 +52,11 @@ export default async function PortalPage() {
 
   const completeness = totalFields > 0 ? Math.round((filledCount / totalFields) * 100) : 0;
 
+  // New users (no candidate record at all) → onboarding wizard
+  if (!candidate) {
+    redirect("/portal/onboarding");
+  }
+
   // Fetch cached career insights
   let insights: Insight[] = [];
   if (candidate) {

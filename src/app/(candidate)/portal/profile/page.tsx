@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 import { PageTransition } from "@/components/page-transition";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const supabase = createClient();
 
@@ -318,12 +319,61 @@ export default function ProfilePage() {
     setUploadStatus("idle");
   };
 
-  // Loading state
+  // Loading state — skeleton sections matching the form layout
   if (pageLoading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <PageTransition>
+      <div className="max-w-3xl mx-auto p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <Skeleton className="h-6 w-28" />
+            <Skeleton className="h-4 w-48 mt-1" />
+          </div>
+          <Skeleton className="h-9 w-20 rounded-md" />
+        </div>
+        {/* Resume section */}
+        <div className="rounded-lg border border-border bg-card p-5 space-y-3">
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="h-24 w-full rounded-md" />
+        </div>
+        {/* Personal section */}
+        <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+          <Skeleton className="h-5 w-32" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-9 w-full rounded-md" />
+              </div>
+            ))}
+          </div>
+        </div>
+        {/* Professional section */}
+        <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+          <Skeleton className="h-5 w-28" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-9 w-full rounded-md" />
+              </div>
+            ))}
+          </div>
+        </div>
+        {/* Skills section */}
+        <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+          <Skeleton className="h-5 w-36" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-9 w-full rounded-md" />
+          </div>
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-20 w-full rounded-md" />
+          </div>
+        </div>
       </div>
+      </PageTransition>
     );
   }
 
@@ -640,7 +690,7 @@ function Field({
         disabled={disabled}
         step={type === "number" ? "any" : undefined}
         className={
-          "h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" +
+          "h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all" +
           (disabled ? " disabled:opacity-50 disabled:cursor-not-allowed" : "")
         }
       />
@@ -669,7 +719,7 @@ function TextareaField({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         rows={3}
-        className="w-full resize-y rounded-md border border-input bg-secondary/30 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="w-full resize-y rounded-md border border-input bg-secondary/30 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
       />
     </div>
   );
