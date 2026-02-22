@@ -4,10 +4,25 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { Loader2, Mail, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type SignupMode = "password" | "magic-link";
+
+const containerVariants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.08 } },
+} as const;
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.4, ease: "easeOut" as const },
+  },
+};
 
 export function SignupForm() {
   const router = useRouter();
@@ -110,8 +125,13 @@ export function SignupForm() {
   };
 
   return (
-    <div className="w-full max-w-sm px-6">
-      <div className="flex flex-col items-center mb-8">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="w-full max-w-sm px-6"
+    >
+      <motion.div variants={itemVariants} className="flex flex-col items-center mb-8">
         <Image
           src="/logoairful.png"
           alt="Airful"
@@ -126,11 +146,11 @@ export function SignupForm() {
         <p className="mt-1 text-sm text-muted-foreground">
           Join Sadhana recruitment platform
         </p>
-      </div>
+      </motion.div>
 
       {mode === "password" ? (
         <form onSubmit={handleEmailSignup} className="space-y-4">
-          <div>
+          <motion.div variants={itemVariants}>
             <label className="text-xs text-muted-foreground mb-1 block">
               Full Name
             </label>
@@ -140,11 +160,11 @@ export function SignupForm() {
               onChange={(e) => setFullName(e.target.value)}
               placeholder="John Doe"
               required
-              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
             />
-          </div>
+          </motion.div>
 
-          <div>
+          <motion.div variants={itemVariants}>
             <label className="text-xs text-muted-foreground mb-1 block">
               Email
             </label>
@@ -154,11 +174,11 @@ export function SignupForm() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               required
-              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
             />
-          </div>
+          </motion.div>
 
-          <div>
+          <motion.div variants={itemVariants}>
             <label className="text-xs text-muted-foreground mb-1 block">
               Password
             </label>
@@ -169,14 +189,14 @@ export function SignupForm() {
               placeholder="••••••••"
               required
               minLength={8}
-              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
             />
             <p className="mt-1 text-xs text-muted-foreground">
               Must be at least 8 characters
             </p>
-          </div>
+          </motion.div>
 
-          <div>
+          <motion.div variants={itemVariants}>
             <label className="text-xs text-muted-foreground mb-1 block">
               Confirm Password
             </label>
@@ -186,29 +206,31 @@ export function SignupForm() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"
               required
-              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
             />
-          </div>
+          </motion.div>
 
           {error && (
             <p className="text-xs text-destructive">{error}</p>
           )}
-          
+
           {successMessage && (
             <p className="text-xs text-green-600">{successMessage}</p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading || !!successMessage}
-            className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
-          >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              "Create account"
-            )}
-          </button>
+          <motion.div variants={itemVariants}>
+            <button
+              type="submit"
+              disabled={loading || !!successMessage}
+              className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 active:scale-[0.97] transition-all disabled:opacity-50"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                "Create account"
+              )}
+            </button>
+          </motion.div>
         </form>
       ) : (
         <form onSubmit={handleMagicLinkSignup} className="space-y-4">
@@ -231,7 +253,7 @@ export function SignupForm() {
               onChange={(e) => setFullName(e.target.value)}
               placeholder="John Doe"
               required
-              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
             />
           </div>
 
@@ -245,14 +267,14 @@ export function SignupForm() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               required
-              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="flex h-9 w-full rounded-md border border-input bg-secondary/30 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
             />
           </div>
 
           {error && (
             <p className="text-xs text-destructive">{error}</p>
           )}
-          
+
           {successMessage && (
             <p className="text-xs text-green-600">{successMessage}</p>
           )}
@@ -260,7 +282,7 @@ export function SignupForm() {
           <button
             type="submit"
             disabled={loading || !!successMessage}
-            className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+            className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 active:scale-[0.97] transition-all disabled:opacity-50"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -276,20 +298,20 @@ export function SignupForm() {
 
       {mode === "password" && (
         <>
-          <div className="relative my-6">
+          <motion.div variants={itemVariants} className="relative my-6">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-border" />
             </div>
             <div className="relative flex justify-center text-xs">
               <span className="bg-background px-2 text-muted-foreground">or</span>
             </div>
-          </div>
+          </motion.div>
 
-          <div className="space-y-2">
+          <motion.div variants={itemVariants} className="space-y-2">
             <button
               onClick={handleGoogleSignup}
               disabled={googleLoading}
-              className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-border bg-card text-sm font-medium text-foreground hover:bg-accent transition-colors disabled:opacity-50"
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-border bg-card text-sm font-medium text-foreground hover:bg-accent active:scale-[0.97] transition-all disabled:opacity-50"
             >
               {googleLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -320,16 +342,16 @@ export function SignupForm() {
 
             <button
               onClick={() => setMode("magic-link")}
-              className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-border bg-card text-sm font-medium text-foreground hover:bg-accent transition-colors"
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-border bg-card text-sm font-medium text-foreground hover:bg-accent active:scale-[0.97] transition-all"
             >
               <Mail className="h-4 w-4" />
               Sign up with Magic Link
             </button>
-          </div>
+          </motion.div>
         </>
       )}
 
-      <div className="mt-6 text-center">
+      <motion.div variants={itemVariants} className="mt-6 text-center">
         <p className="text-xs text-muted-foreground">
           Already have an account?{" "}
           <Link
@@ -339,7 +361,7 @@ export function SignupForm() {
             Sign in
           </Link>
         </p>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

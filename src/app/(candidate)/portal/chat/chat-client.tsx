@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Send, Bot, User, Sparkles, Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { PageTransition } from "@/components/page-transition";
 
 interface Message {
   role: "user" | "assistant";
@@ -165,6 +166,7 @@ export function ChatClient({ firstName, hasProfile, techStack, initialMessages }
       ];
 
   return (
+    <PageTransition>
     <div className="flex flex-col h-[calc(100vh-4rem)] max-w-3xl mx-auto">
       {/* Header */}
       <div className="px-6 py-4 border-b border-border">
@@ -295,5 +297,6 @@ export function ChatClient({ firstName, hasProfile, techStack, initialMessages }
         </p>
       </div>
     </div>
+    </PageTransition>
   );
 }

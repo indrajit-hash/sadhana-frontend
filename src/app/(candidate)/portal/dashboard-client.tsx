@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { InsightCard, type Insight } from "@/components/insight-card";
+import { PageTransition } from "@/components/page-transition";
 
 interface CandidateData {
   id: string;
@@ -122,6 +123,7 @@ export function DashboardClient({
   }
 
   return (
+    <PageTransition>
     <div className="max-w-4xl mx-auto p-6 space-y-6">
       {/* Header */}
       <div>
@@ -136,7 +138,7 @@ export function DashboardClient({
       {/* Top row: Completeness + Quick Actions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Profile Completeness Card */}
-        <div className="rounded-lg border border-border bg-card p-5 flex flex-col items-center justify-center">
+        <div className="rounded-lg border border-border bg-card p-5 flex flex-col items-center justify-center hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
           <h3 className="text-sm font-medium text-muted-foreground mb-3">
             Profile Completeness
           </h3>
@@ -201,7 +203,7 @@ export function DashboardClient({
                 <Link
                   key={action.href}
                   href={action.href}
-                  className="flex items-start gap-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 p-3 transition-colors"
+                  className="flex items-start gap-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 hover:shadow-sm hover:-translate-y-0.5 p-3 transition-all duration-200"
                 >
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10">
                     <Icon className="h-4 w-4 text-primary" />
@@ -223,7 +225,7 @@ export function DashboardClient({
 
       {/* Market Position Summary */}
       {candidate && (
-        <div className="rounded-lg border border-border bg-card p-5">
+        <div className="rounded-lg border border-border bg-card p-5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
           <h3 className="text-sm font-medium text-muted-foreground mb-3">
             Your Market Position
           </h3>
@@ -320,5 +322,6 @@ export function DashboardClient({
         )}
       </div>
     </div>
+    </PageTransition>
   );
 }

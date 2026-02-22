@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PageTransition } from "@/components/page-transition";
 import {
   FileText,
   Mail,
@@ -64,6 +65,7 @@ export function ApplicationsClient({ applications, communications }: Props) {
   const [tab, setTab] = useState<"applications" | "messages">("applications");
 
   return (
+    <PageTransition>
     <div className="p-6 max-w-4xl mx-auto">
       <h1 className="text-xl font-semibold text-foreground mb-2">
         My Applications
@@ -207,5 +209,6 @@ export function ApplicationsClient({ applications, communications }: Props) {
         </>
       )}
     </div>
+    </PageTransition>
   );
 }

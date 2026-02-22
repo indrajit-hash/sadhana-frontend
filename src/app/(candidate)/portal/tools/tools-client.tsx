@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { SERVICE_CATALOG, formatPrice, type ServiceTool } from "@/lib/service-catalog";
 import { cn } from "@/lib/utils";
+import { PageTransition } from "@/components/page-transition";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   FileEdit,
@@ -108,6 +109,7 @@ export function ToolsClient({
   };
 
   return (
+    <PageTransition>
     <div className="p-6 max-w-5xl mx-auto">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-foreground">
@@ -356,5 +358,6 @@ export function ToolsClient({
         </div>
       )}
     </div>
+    </PageTransition>
   );
 }

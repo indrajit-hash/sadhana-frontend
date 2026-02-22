@@ -55,7 +55,7 @@ export function InsightCard({ insight, onDismiss }: InsightCardProps) {
   const color = COLOR_MAP[insight.insight_type] || COLOR_MAP.demand_trend;
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4 relative group">
+    <div className="rounded-lg border border-border bg-card p-4 relative group hover:shadow-sm hover:-translate-y-0.5 transition-all duration-200">
       <button
         onClick={() => onDismiss(insight.id)}
         className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-muted"

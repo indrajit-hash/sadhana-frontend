@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
+import { PageTransition } from "@/components/page-transition";
 
 const supabase = createClient();
 
@@ -338,6 +339,7 @@ export default function ProfilePage() {
   );
 
   return (
+    <PageTransition>
     <div className="max-w-3xl mx-auto p-6 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -602,6 +604,7 @@ export default function ProfilePage() {
       {/* Bottom Save */}
       <div className="flex justify-end pb-6">{saveButton}</div>
     </div>
+    </PageTransition>
   );
 }
 

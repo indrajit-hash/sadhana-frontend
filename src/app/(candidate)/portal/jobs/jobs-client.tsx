@@ -10,6 +10,7 @@ import {
   Star,
 } from "lucide-react";
 import Link from "next/link";
+import { PageTransition } from "@/components/page-transition";
 
 interface AirfulJob {
   type: "airful";
@@ -128,6 +129,7 @@ export function JobMatchesClient({
   );
 
   return (
+    <PageTransition>
     <div className="p-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -385,5 +387,6 @@ export function JobMatchesClient({
         </div>
       )}
     </div>
+    </PageTransition>
   );
 }
