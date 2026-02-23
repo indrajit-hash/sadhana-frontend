@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -120,7 +121,12 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <motion.div
+      className="space-y-6 p-6"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -414,7 +420,7 @@ export function AnalyticsClient({ data }: { data: AnalyticsData }) {
           </Card>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }
 
@@ -430,7 +436,7 @@ function KPICard({
   icon: React.ReactNode;
 }) {
   return (
-    <Card>
+    <Card className="transition-all duration-200 hover:shadow-md hover:border-primary/20">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
         <div className="text-muted-foreground">{icon}</div>

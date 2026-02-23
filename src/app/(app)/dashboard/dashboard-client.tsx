@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import {
   BarChart,
   Bar,
@@ -132,7 +133,12 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   }));
 
   return (
-    <div className="space-y-6 p-6">
+    <motion.div
+      className="space-y-6 p-6"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
       <div>
         <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
         <p className="text-sm text-muted-foreground">
@@ -215,7 +221,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                     "Candidates",
                   ]}
                 />
-                <Bar dataKey="count" radius={[0, 4, 4, 0]} barSize={24}>
+                <Bar dataKey="count" radius={[0, 4, 4, 0]} barSize={24} animationDuration={800} animationEasing="ease-out">
                   {data.pipeline.map((entry) => (
                     <Cell
                       key={entry.stage}
@@ -287,12 +293,16 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                     fill="#2dd4bf"
                     radius={[3, 3, 0, 0]}
                     barSize={10}
+                    animationDuration={800}
+                    animationEasing="ease-out"
                   />
                   <Bar
                     dataKey="qualified"
                     fill="#60a5fa"
                     radius={[3, 3, 0, 0]}
                     barSize={10}
+                    animationDuration={1000}
+                    animationEasing="ease-out"
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -330,6 +340,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                       nameKey="priority"
                       paddingAngle={2}
                       strokeWidth={0}
+                      animationDuration={800}
+                      animationEasing="ease-out"
                     >
                       {data.jrsByPriority.map((entry) => (
                         <Cell
@@ -482,6 +494,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                       stroke="#2dd4bf"
                       strokeWidth={2}
                       fill="url(#revenueGradient)"
+                      animationDuration={1000}
+                      animationEasing="ease-out"
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -527,7 +541,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -543,7 +557,7 @@ function KPICard({
   icon: React.ReactNode;
 }) {
   return (
-    <Card>
+    <Card className="transition-all duration-200 hover:shadow-md hover:border-primary/20">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">
           {title}

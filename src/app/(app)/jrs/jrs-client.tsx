@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useState, useCallback, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
@@ -437,7 +438,12 @@ export function JRsClient({
     createdByFilters.length;
 
   return (
-    <div className="flex h-full flex-col">
+    <motion.div
+      className="flex h-full flex-col"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
         <div>
@@ -708,7 +714,7 @@ export function JRsClient({
               <Link
                 key={jr.id}
                 href={`/jrs/${jr.id}`}
-                className="group flex items-start gap-4 px-6 py-4 hover:bg-accent/30 transition-colors"
+                className="group flex items-start gap-4 px-6 py-4 hover:bg-accent/30 transition-all duration-200"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 mb-1">
@@ -803,6 +809,6 @@ export function JRsClient({
           </div>
         )}
       </ScrollArea>
-    </div>
+    </motion.div>
   );
 }

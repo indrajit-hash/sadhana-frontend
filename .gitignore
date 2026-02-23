@@ -40,3 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .env*.local
+
+# playwright-cli artifacts
+.playwright-cli/
+test-results/
+analytics-snapshot.yaml
+dropdown-open.yaml
+recruiter-dashboard.png

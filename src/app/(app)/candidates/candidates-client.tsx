@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useState, useCallback, useRef, useEffect, Fragment } from "react";
 import Link from "next/link";
 import {
@@ -814,7 +815,12 @@ export function CandidatesClient({
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <motion.div
+      className="flex h-full flex-col"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
         <div>
@@ -1227,7 +1233,7 @@ export function CandidatesClient({
                 <TableRow
                   key={c.id}
                   data-row
-                  className="group cursor-pointer border-b border-border/50"
+                  className="group cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/50"
                 >
                   <TableCell className="pl-6">
                     <Link
@@ -1351,6 +1357,6 @@ export function CandidatesClient({
           </div>
         )}
       </ScrollArea>
-    </div>
+    </motion.div>
   );
 }

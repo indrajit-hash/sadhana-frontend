@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { Send, FileText, CheckCircle, MousePointerClick, TriangleAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +32,12 @@ export function OutreachClient({
   stats: OutreachStats;
 }) {
   return (
-    <div className="space-y-6 p-6">
+    <motion.div
+      className="space-y-6 p-6"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -50,7 +56,7 @@ export function OutreachClient({
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Card>
+        <Card className="transition-all duration-200 hover:shadow-md hover:border-primary/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Sent This Month
@@ -64,7 +70,7 @@ export function OutreachClient({
             </p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="transition-all duration-200 hover:shadow-md hover:border-primary/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Delivery Rate
@@ -80,7 +86,7 @@ export function OutreachClient({
             </p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="transition-all duration-200 hover:shadow-md hover:border-primary/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Click Rate
@@ -96,7 +102,7 @@ export function OutreachClient({
             </p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="transition-all duration-200 hover:shadow-md hover:border-primary/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Bounce Rate
@@ -136,7 +142,7 @@ export function OutreachClient({
                   {communications.map((c) => (
                     <tr
                       key={c.id}
-                      className="border-b border-border/50"
+                      className="border-b border-border/50 transition-colors hover:bg-muted/50"
                     >
                       <td className="py-2.5 pr-4 text-muted-foreground whitespace-nowrap">
                         {formatDate(c.sent_at || c.created_at)}
@@ -179,6 +185,6 @@ export function OutreachClient({
           )}
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 }
