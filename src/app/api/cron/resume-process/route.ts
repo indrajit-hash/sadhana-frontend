@@ -140,7 +140,7 @@ async function parseAndFillCandidate(
     const truncatedText = text.slice(0, 15000);
 
     const response = await lm.chat.completions.create({
-      model: process.env.LLM_MODEL || "google/gemma-3-27b-it",
+      model: process.env.LLM_MODEL || "google/gemini-2.5-flash",
       messages: [
         { role: "system", content: PARSE_PROMPT },
         { role: "user", content: truncatedText },

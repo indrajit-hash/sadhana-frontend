@@ -71,7 +71,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
 # NL search (server-side only)
 LLM_BASE_URL=https://openrouter.ai/api/v1
 LLM_API_KEY=<openrouter-key>
-LLM_MODEL=google/gemma-3-27b-it
+LLM_MODEL=google/gemini-2.5-flash
 ```
 
 ## Development

@@ -332,7 +332,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 LLM_BASE_URL=https://openrouter.ai/api/v1
 LLM_API_KEY=<openrouter-key>
-LLM_MODEL=google/gemma-3-27b-it
+LLM_MODEL=google/gemini-2.5-flash
 ```
 
 **Note:** Vercel integration syncs Supabase env vars automatically.

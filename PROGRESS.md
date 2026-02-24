@@ -216,7 +216,7 @@ package.json                                    — Added openai dependency
 ```
 LLM_BASE_URL=https://openrouter.ai/api/v1
 LLM_API_KEY=<openrouter-key>
-LLM_MODEL=google/gemma-3-27b-it
+LLM_MODEL=google/gemini-2.5-flash
 ```
 
 ### Routes (updated)

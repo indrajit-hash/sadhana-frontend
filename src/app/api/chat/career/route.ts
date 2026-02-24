@@ -185,7 +185,7 @@ Work History: ${truncate(candidate.previous_work_exp, 1000)}`
 
   // Stream response
   const lm = new OpenAI({ baseURL, apiKey });
-  const model = process.env.LLM_MODEL || "google/gemma-3-27b-it";
+  const model = process.env.LLM_MODEL || "google/gemini-2.5-flash";
 
   const stream = await lm.chat.completions.create({
     model,

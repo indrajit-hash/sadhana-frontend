@@ -358,7 +358,7 @@ SUPABASE_SERVICE_ROLE_KEY    # For admin client (cron jobs, bypasses RLS)
 # Used for: NL search, resume parsing, AI matching, insight generation, career chat
 LLM_BASE_URL        # https://openrouter.ai/api/v1
 LLM_API_KEY          # OpenRouter API key
-LLM_MODEL            # google/gemma-3-27b-it
+LLM_MODEL            # google/gemini-2.5-flash
 
 # Resend — server-side only
 # Used for: Candidate email outreach

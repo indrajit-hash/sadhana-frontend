@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const lm = new OpenAI({ baseURL, apiKey });
-    const model = process.env.LLM_MODEL || "google/gemma-3-27b-it";
+    const model = process.env.LLM_MODEL || "google/gemini-2.5-flash";
 
     const completion = await lm.chat.completions.create({
       model,

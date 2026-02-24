@@ -115,7 +115,7 @@ About: ${candidate.about_self || "Not provided"}`;
   const userPrompt = `=== CANDIDATE PROFILE ===\n${candidateProfile}\n\n=== MARKET DATA FROM MULTIPLE SOURCES ===\n${marketSummary}`;
 
   const lm = new OpenAI({ baseURL, apiKey });
-  const model = process.env.LLM_MODEL || "google/gemma-3-27b-it";
+  const model = process.env.LLM_MODEL || "google/gemini-2.5-flash";
 
   try {
     const response = await lm.chat.completions.create({

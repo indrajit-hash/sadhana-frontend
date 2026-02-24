@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
     try {
       const response = await lm.chat.completions.create(
         {
-          model: process.env.LLM_MODEL || "google/gemma-3-27b-it",
+          model: process.env.LLM_MODEL || "google/gemini-2.5-flash",
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: query },
