@@ -26,7 +26,7 @@ export async function updateSession(request: NextRequest) {
   );
 
   // Refresh the session — this triggers setAll if the token was refreshed.
-  await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
 
-  return supabaseResponse;
+  return { supabaseResponse, user };
 }

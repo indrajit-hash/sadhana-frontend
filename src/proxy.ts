@@ -12,7 +12,6 @@ const CANDIDATE_PORTAL_ROUTES = ["/portal"];
 const AUTH_ROUTES = ["/login", "/signup", "/auth/callback"];
 
 export async function proxy(request: NextRequest) {
-  const hostname = request.headers.get("host") || "";
   const pathname = request.nextUrl.pathname;
 
   // Skip for API routes, static files, Next.js internals
@@ -26,30 +25,13 @@ export async function proxy(request: NextRequest) {
   }
 
   // Refresh the Supabase auth session on every request
-  const supabaseResponse = await updateSession(request);
+  const { supabaseResponse, user } = await updateSession(request);
+
+  const hostname = request.headers.get("host") || "";
 
   const isAppSubdomain = hostname.startsWith("app.");
   const isLocalhost = hostname.includes("localhost") || hostname.includes("127.0.0.1");
   const isHubSubdomain = hostname.startsWith("hub.");
-
-  // Helper: check if user is authenticated
-  const getUser = async () => {
-    const { createServerClient } = await import("@supabase/ssr");
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return request.cookies.getAll();
-          },
-          setAll() {},
-        },
-      }
-    );
-    const { data: { user } } = await supabase.auth.getUser();
-    return user;
-  };
 
   // Copy Supabase auth cookies onto a redirect response
   const redirectWithCookies = (url: URL) => {
@@ -75,7 +57,6 @@ export async function proxy(request: NextRequest) {
     }
     // Candidate portal routes on localhost
     if (isPortalRoute) {
-      const user = await getUser();
       if (!user) {
         return redirectWithCookies(
           new URL(`/login?redirect=${encodeURIComponent(pathname)}`, request.url)
@@ -83,7 +64,6 @@ export async function proxy(request: NextRequest) {
       }
     }
     if (isDashboardRoute) {
-      const user = await getUser();
       if (!user) {
         return redirectWithCookies(
           new URL(`/login?redirect=${encodeURIComponent(pathname)}`, request.url)
@@ -91,7 +71,6 @@ export async function proxy(request: NextRequest) {
       }
     }
     if (pathname === "/login") {
-      const user = await getUser();
       if (user) {
         return redirectWithCookies(new URL("/dashboard", request.url));
       }
@@ -122,7 +101,6 @@ export async function proxy(request: NextRequest) {
     }
     // Auth protection for portal routes
     if (isPortalRoute) {
-      const user = await getUser();
       if (!user) {
         return redirectWithCookies(
           new URL(`/login?redirect=${encodeURIComponent(pathname)}`, request.url)
@@ -141,7 +119,6 @@ export async function proxy(request: NextRequest) {
 
   // Auth protection for dashboard routes
   if (isDashboardRoute) {
-    const user = await getUser();
     if (!user) {
       return redirectWithCookies(
         new URL(`/login?redirect=${encodeURIComponent(pathname)}`, request.url)
@@ -151,7 +128,6 @@ export async function proxy(request: NextRequest) {
 
   // Auth protection for candidate portal routes
   if (isPortalRoute) {
-    const user = await getUser();
     if (!user) {
       return redirectWithCookies(
         new URL(`/login?redirect=${encodeURIComponent(pathname)}`, request.url)
@@ -161,7 +137,6 @@ export async function proxy(request: NextRequest) {
 
   // Redirect away from login if already authenticated
   if (pathname === "/login") {
-    const user = await getUser();
     if (user) {
       return redirectWithCookies(new URL("/dashboard", request.url));
     }
